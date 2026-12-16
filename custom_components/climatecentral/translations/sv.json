@@ -1,0 +1,30 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "ClimateCentral",
+        "description": "Välj klimatenhet och felsensor. DEV4 är skrivskyddad. Aktivera äldre historik endast för den befintliga Lyfco-installationen. Inga maskinkommandon eller ändringar av dashboards utförs.",
+        "data": {
+          "entity": "Klimatenhet",
+          "fault_entity": "Felsensor",
+          "telemetry_entity": "Äldre telemetrisensor (valfri)",
+          "defrost_entity": "Äldre avfrostningssensor (valfri)",
+          "legacy_history": "Läs befintlig Lyfco-historik och hjälpare"
+        },
+        "data_description": {
+          "legacy_history": "Endast för climate.lyfco_12k_duo. Lämna avstängd för andra enheter.",
+          "telemetry_entity": "Använder befintlig Lyfco-sensor som standard när historik är aktiverad.",
+          "defrost_entity": "Använder befintlig Lyfco-sensor som standard när historik är aktiverad."
+        }
+      }
+    },
+    "error": {
+      "legacy_target_mismatch": "Äldre historik är kopplad till climate.lyfco_12k_duo.",
+      "duplicate_source": "Välj olika telemetri- och avfrostningssensorer."
+    },
+    "abort": {
+      "single_instance_allowed": "Endast en förhandsvisningsinstans stöds.",
+      "already_configured": "Endast en förhandsvisningsinstans stöds."
+    }
+  }
+}

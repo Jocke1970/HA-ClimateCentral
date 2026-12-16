@@ -4,6 +4,8 @@ Home Assistant climate control, performance analysis and energy economics.
 
 ## Development status
 
+**2026.12.0b14-dev4** adds a single read-only ClimateCentral config entry with migration, scheduler, calendar and performance previews, plus an internally served frontend bundle. See [dev4 preview and validation](docs/DEV4-preview.md). No legacy controls or data are replaced yet.
+
 This is the initial source import of ClimateCentral `2026.12.0b14-dev3` on top of the complete b13 base. It is an experimental development snapshot, not a HACS release. The existing package-based deployment is still supported; see [b13 installation](README.txt) and [dev3 notes](README-b14-dev3.txt).
 
 The snapshot contains the Lyfco-specific example setup, including the estimated field calibration profile and initial milestones. These are installation-specific, not universal defaults for other machines. No collected telemetry, history archives, Home Assistant storage or credentials are included.
