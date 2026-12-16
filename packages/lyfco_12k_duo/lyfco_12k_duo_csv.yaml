@@ -1,0 +1,28 @@
+# b12 — versioned monthly raw CSV; earlier logs left untouched.
+input_boolean:
+  climatecentral_lyfco_monthly_csv:
+    name: ClimateCentral Lyfco Monthly CSV
+    icon: mdi:file-delimited
+shell_command:
+  climatecentral_lyfco_csv_append: 'python3 /config/packages/lyfco_12k_duo/lyfco_csv_writer.py {{ payload }}'
+automation:
+  - id: climatecentral_lyfco_csv_b6
+    alias: ClimateCentral Lyfco CSV
+    triggers:
+      - trigger: state
+        entity_id: sensor.climatecentral_lyfco_telemetry
+    conditions:
+      - condition: state
+        entity_id: input_boolean.climatecentral_lyfco_monthly_csv
+        state: 'on'
+      - condition: template
+        value_template: "{{ trigger.to_state is not none and trigger.from_state is not none and trigger.to_state.state not in ['unknown','unavailable'] and trigger.from_state.state != trigger.to_state.state and trigger.to_state.attributes.get('data',{}).get('sample',{}).get('ts') is not none }}"
+    actions:
+      - action: shell_command.climatecentral_lyfco_csv_append
+        data:
+          payload: >-
+            {% set s=trigger.to_state.attributes.data.sample %}
+            {% set d=state_attr('sensor.climatecentral_lyfco_defrost','data') or {} %}
+            {{ dict(timestamp=as_local(as_datetime(s.ts)).isoformat(),sample=s,defrost='suspected' if d.get('event') else 'normal' if d.get('valid') else 'unknown',filter_hours=states('sensor.climatecentral_lyfco_filter')|float(none)) | to_json | base64_encode }}
+    mode: queued
+    max: 5

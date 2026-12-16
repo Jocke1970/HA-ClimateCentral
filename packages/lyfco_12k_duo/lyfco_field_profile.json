@@ -1,0 +1,11 @@
+{
+  "id": "field_calibration_v1",
+  "quality": "estimated",
+  "installation": "single_hose_xps_flexit",
+  "valid_from": "2026-12-15T21:00:00+01:00",
+  "valid_until": null,
+  "calibrated_on": "2026-12-16",
+  "heat_supply": {"low": 340, "high": 375},
+  "heat_exhaust": {"low": 230, "high": 340},
+  "note": "Approximate installation start; assumed 75% free grille area, hood geometric opening, spot velocity estimates. Not certified."
+}

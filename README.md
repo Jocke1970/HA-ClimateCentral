@@ -1,1 +1,40 @@
 # HA-ClimateCentral
+
+Home Assistant climate control, performance analysis and energy economics.
+
+## Development status
+
+This is the initial source import of ClimateCentral `2026.12.0b14-dev3` on top of the complete b13 base. It is an experimental development snapshot, not a HACS release. The existing package-based deployment is still supported; see [b13 installation](README.txt) and [dev3 notes](README-b14-dev3.txt).
+
+The snapshot contains the Lyfco-specific example setup, including the estimated field calibration profile and initial milestones. These are installation-specific, not universal defaults for other machines. No collected telemetry, history archives, Home Assistant storage or credentials are included.
+
+## Development workflow
+
+- `dev`: development and regression tests.
+- `beta`: tested prerelease builds for practical HA verification.
+- `main`: stable releases only.
+
+Promote via pull requests after passing CI; publish a versioned beta only after the packaging and migration work is complete. Do not copy unverified development builds directly into production. Use calendar versioning, e.g. `2026.12.0b14` and `2027.1.0`.
+
+## Source layout
+
+- `custom_components/`: current scheduler, history and performance integrations.
+- `packages/lyfco_12k_duo/`: legacy YAML packages and supporting Python code.
+- `www/lyfco_12k_duo/`: Lovelace card.
+- `tests/`: Python, JavaScript and Chromium mock regression tests.
+
+## Local verification
+
+```sh
+python -m pip install -r requirements-test.txt
+python -m playwright install chromium
+python -m unittest discover -s tests -v
+for test in tests/*.cjs; do node "$test" || exit 1; done
+node --check www/lyfco_12k_duo/climatecentral-card.js
+```
+
+## Migration roadmap
+
+Before HACS distribution, consolidate the three existing domains and legacy package-dependent backend into one `custom_components/climatecentral/` integration. Add a configuration flow and device/entity mapping instead of hardcoded local sensor IDs; isolate local airflow profiles and milestone storage from repository assets. Implement idempotent migration of existing scheduler rules, timer deadlines, field profiles, telemetry and archives, retaining original data and providing rollback. Register the bundled Lovelace resource without duplicates; test coexistence and removal of legacy components explicitly. Keep both Swedish and English text consistent. A mock browser test does not replace validation in a real Home Assistant installation.
+
+Until that work is complete, the repository is the source of truth for development, not an automatic HACS installer.

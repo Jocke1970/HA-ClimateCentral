@@ -1,0 +1,124 @@
+# b8: estimated compressor transitions; independent of b3 runtime and b6 COP history.
+# No control commands. Unknown sensor state and gaps are not counted.
+template:
+  - binary_sensor:
+      - name: ClimateCentral Lyfco Compressor
+        unique_id: climatecentral_lyfco_compressor
+        default_entity_id: binary_sensor.climatecentral_lyfco_compressor
+        availability: >-
+          {% set p = states('sensor.lyfco_12k_duo_power') | float(none) %}
+          {{ states('climate.lyfco_12k_duo') in ['off','heat','cool','dry','fan_only'] and p is not none and p >= 0 and state_attr('sensor.lyfco_12k_duo_power','unit_of_measurement') in ['W','kW'] }}
+        state: >-
+          {% set p = states('sensor.lyfco_12k_duo_power') | float(none) %}
+          {% set u = state_attr('sensor.lyfco_12k_duo_power','unit_of_measurement') %}
+          {{ states('climate.lyfco_12k_duo') in ['heat','cool','dry'] and p is not none and (p*1000 if u == 'kW' else p if u == 'W' else 0) >= 300 }}
+  - triggers:
+      - trigger: state
+        entity_id: binary_sensor.climatecentral_lyfco_compressor
+        to: null
+      - trigger: time_pattern
+        seconds: '0'
+      - trigger: homeassistant
+        event: start
+    actions:
+      - variables:
+          stamp: '{{ as_timestamp(now()) | int }}'
+          active: "{{ states('binary_sensor.climatecentral_lyfco_compressor') }}"
+          day: "{{ now().strftime('%Y-%m-%d') }}"
+          heating_sample: |-
+            {% set d = state_attr('sensor.climatecentral_lyfco_telemetry','data') or {} %}
+            {% set model = d.get('sample',{}) %}
+            {% set flow = model.get('flows',{}).get(state_attr('climate.lyfco_12k_duo','fan_mode')) if model.get('model') != 'measured' or model.get('calibrated') else none %}
+            {% set p = states('sensor.lyfco_12k_duo_power') | float(none) %}
+            {% set u = state_attr('sensor.lyfco_12k_duo_power','unit_of_measurement') %}
+            {% set w = p*1000 if p is not none and u == 'kW' else p if u == 'W' else none %}
+            {% set i = states('sensor.lyfco_12k_insugsluft') | float(none) %}
+            {% set o = states('sensor.lyfco_12k_utblas') | float(none) %}
+            {% set iu = state_attr('sensor.lyfco_12k_insugsluft','unit_of_measurement') %}
+            {% set ou = state_attr('sensor.lyfco_12k_utblas','unit_of_measurement') %}
+            {% set i = (i-32)*5/9 if i is not none and iu == '°F' else i if iu == '°C' else none %}
+            {% set o = (o-32)*5/9 if o is not none and ou == '°F' else o if ou == '°C' else none %}
+            {% set ok = active == 'on' and states('climate.lyfco_12k_duo') == 'heat' and w is not none and w >= 300 and i is not none and o is not none and o > i and flow is not none and flow > 0 and 0 <= stamp-model.get('ts',0) <= 150 and state_attr('climate.lyfco_12k_duo','hvac_action') not in ['idle','off','fan','defrost','defrosting','cooling','drying'] %}
+            {{ dict(heat=0.335*flow*(o-i) if ok else none, watts=w if ok else none, flow=flow if ok else none, model=d.get('model_key')) }}
+      - variables:
+          result: |-
+            {% set old = state_attr('sensor.climatecentral_lyfco_cycles','data') or {} %}
+            {% set last = old.get('ts',0) %}
+            {% set prev = old.get('active','unknown') %}
+            {% set dt = stamp-last %}
+            {% set known = active in ['on','off'] and prev in ['on','off'] %}
+            {% set continuous = trigger.platform != 'homeassistant' and known and 0 <= dt <= 90 and last > 0 %}
+            {% set changed = continuous and active != prev %}
+            {% set model_changed = old.get('heating_sample',{}).get('model') != heating_sample.model %}
+            {% set ns = namespace(rows=[], roll={}, cycle=old.get('cycle',{}), completed=old.get('completed',{}), idle_start=old.get('idle_start'), idle_last=old.get('idle_last')) %}
+            {% for r in old.get('rows',[]) if r[1] > stamp-86400 and r[1] <= stamp %}
+              {% set ns.rows = ns.rows+[[[r[0],stamp-86400]|max,r[1],r[2]]] %}
+            {% endfor %}
+            {% if continuous and dt > 0 %}
+              {% if ns.rows and ns.rows[-1][1] == last and ns.rows[-1][2] == prev %}
+                {% set ns.rows=ns.rows[:-1]+[[ns.rows[-1][0],stamp,prev]] %}
+              {% else %}
+                {% set ns.rows=ns.rows+[[last,stamp,prev]] %}
+              {% endif %}
+            {% endif %}
+            {% set dayold=old.get('day',{}) if old.get('day',{}).get('key') == day else {} %}
+            {% set starts=dayold.get('starts',0)+(1 if changed and active == 'on' else 0) %}
+            {% set count=dayold.get('count',0) %}
+            {% set total=dayold.get('total',0) %}
+            {% set shortest=dayold.get('shortest') %}
+            {% set longest=dayold.get('longest') %}
+            {% set short=dayold.get('short',{'h':0,'e':0,'count':0}) %}
+            {% set long=dayold.get('long',{'h':0,'e':0,'count':0}) %}
+            {% if model_changed %}
+              {% set short={'h':0,'e':0,'count':0} %}{% set long={'h':0,'e':0,'count':0} %}
+              {% if ns.cycle %}{% set ns.cycle=dict(start=ns.cycle.start,h=0,e=0,seconds=0) %}{% endif %}
+              {% if ns.completed %}{% set ns.completed=dict(ns.completed,cop=none,coverage=none) %}{% endif %}
+            {% endif %}
+            {% if not continuous %}
+              {% set ns.cycle={} %}{% set ns.idle_start=none %}
+            {% elif changed and active == 'on' %}
+              {% set ns.cycle=dict(start=stamp,h=0,e=0,seconds=0) %}
+              {% if ns.idle_start is not none %}{% set ns.idle_last=stamp-ns.idle_start %}{% endif %}
+              {% set ns.idle_start=none %}
+            {% elif changed and active == 'off' %}
+              {% if ns.cycle.get('start') is not none %}
+                {% set dur=stamp-ns.cycle.start %}
+                {% if dur > 0 %}
+                  {% set ns.completed=dict(seconds=dur,ts=stamp,cop=ns.cycle.h/ns.cycle.e if ns.cycle.e>0 and ns.cycle.seconds>=dur*0.8 else none,coverage=ns.cycle.seconds/dur) %}
+                  {% if ns.completed.cop is not none %}
+                    {% if dur < 600 %}
+                      {% set short=dict(h=short.h+ns.cycle.h,e=short.e+ns.cycle.e,count=short.count+1) %}
+                    {% else %}
+                      {% set long=dict(h=long.h+ns.cycle.h,e=long.e+ns.cycle.e,count=long.count+1) %}
+                    {% endif %}
+                  {% endif %}
+                  {% set count=count+1 %}{% set total=total+dur %}
+                  {% set shortest=dur if shortest is none else [shortest,dur]|min %}
+                  {% set longest=dur if longest is none else [longest,dur]|max %}
+                {% endif %}
+              {% endif %}
+              {% set ns.cycle={} %}{% set ns.idle_start=stamp %}
+            {% elif active == 'on' and ns.cycle.get('start') is not none and dt > 0 %}
+              {% set ps=old.get('heating_sample',{}) %}
+              {% if not model_changed and heating_sample.heat is not none and ps.get('heat') is not none and ps.get('watts') is not none and ps.get('flow') == heating_sample.flow %}
+                {% set ns.cycle=dict(start=ns.cycle.start,h=ns.cycle.h+(ps.heat+heating_sample.heat)*dt/7200000,e=ns.cycle.e+(ps.watts+heating_sample.watts)*dt/7200000,seconds=ns.cycle.seconds+dt) %}
+              {% endif %}
+            {% endif %}
+            {% for window in [3600,21600,86400] %}
+              {% set z=namespace(known=0,on=0) %}
+              {% for r in ns.rows %}
+                {% set overlap=[0,r[1]-[r[0],stamp-window]|max]|max %}
+                {% set z.known=z.known+overlap %}
+                {% set z.on=z.on+(overlap if r[2]=='on' else 0) %}
+              {% endfor %}
+              {% set ns.roll=dict(ns.roll,**{(window|string):dict(known=z.known,active=z.on,duty=100*z.on/z.known if z.known>=window*0.8 else none)}) %}
+            {% endfor %}
+            {{ dict(ts=stamp,active=active,rows=ns.rows,rolling=ns.roll,day=dict(key=day,starts=starts,count=count,total=total,shortest=shortest,longest=longest,short=short,long=long),cycle=ns.cycle,completed=ns.completed,idle_start=ns.idle_start,idle_last=ns.idle_last,heating_sample=heating_sample,started=old.get('started',stamp)) }}
+    sensor:
+      - name: ClimateCentral Lyfco Cycles
+        unique_id: climatecentral_lyfco_cycles
+        default_entity_id: sensor.climatecentral_lyfco_cycles
+        state: '{{ stamp }}'
+        icon: mdi:chart-timeline-variant
+        attributes:
+          data: '{{ result }}'

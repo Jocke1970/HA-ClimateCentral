@@ -1,0 +1,51 @@
+# dev2: additive helpers, no initial overrides (restore existing state).
+climatecentral_performance: {}
+input_number:
+  climatecentral_lyfco_cool_supply_low:
+    name: ClimateCentral Lyfco Kylluft LOW
+    min: 0
+    max: 1500
+    step: 1
+    unit_of_measurement: m³/h
+    mode: box
+  climatecentral_lyfco_cool_supply_high:
+    name: ClimateCentral Lyfco Kylluft HIGH
+    min: 0
+    max: 1500
+    step: 1
+    unit_of_measurement: m³/h
+    mode: box
+  climatecentral_lyfco_cool_exhaust_low:
+    name: ClimateCentral Lyfco Frånluft kyla LOW
+    min: 0
+    max: 1500
+    step: 1
+    unit_of_measurement: m³/h
+    mode: box
+  climatecentral_lyfco_cool_exhaust_high:
+    name: ClimateCentral Lyfco Frånluft kyla HIGH
+    min: 0
+    max: 1500
+    step: 1
+    unit_of_measurement: m³/h
+    mode: box
+  climatecentral_lyfco_cool_threshold:
+    name: ClimateCentral Lyfco Cool compressor threshold (0 = 300 W)
+    min: 0
+    max: 2000
+    step: 10
+    unit_of_measurement: W
+    mode: box
+input_text:
+  climatecentral_lyfco_rh_inlet_entity:
+    name: ClimateCentral Lyfco RH Insug entity
+    max: 255
+  climatecentral_lyfco_rh_outlet_entity:
+    name: ClimateCentral Lyfco RH Utblås entity
+    max: 255
+  climatecentral_lyfco_rh_room_entity:
+    name: ClimateCentral Lyfco RH Rum entity
+    max: 255
+  climatecentral_lyfco_rh_outdoor_entity:
+    name: ClimateCentral Lyfco RH Utomhus entity
+    max: 255
