@@ -4,3 +4,23 @@ stage_migration:
       required: true
       selector:
         boolean:
+configure_native:
+  name: Configure native shadow telemetry
+  description: Store independent settings and optionally record separate samples. Does not enable device control.
+  fields:
+    confirm:
+      required: true
+      selector:
+        boolean:
+    enabled:
+      required: true
+      selector:
+        boolean:
+    settings:
+      required: false
+      selector:
+        object:
+    generation:
+      required: false
+      selector:
+        text:

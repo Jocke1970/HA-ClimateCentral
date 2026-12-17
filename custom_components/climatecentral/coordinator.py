@@ -9,6 +9,7 @@ from .cooling_history import aggregate as aggregate_cooling
 from .migration import scan
 from .preview import performance_preview, scheduler_preview, operation_preview
 from .connection_monitor import ConnectionMonitor
+from .native_monitor import NativeMonitor
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -50,6 +51,7 @@ class PreviewCoordinator(DataUpdateCoordinator):
         self._calendar_stamp = None
         self.staged = None
         self.connection = ConnectionMonitor(hass, entry, self.connection_changed)
+        self.native = NativeMonitor(hass, entry)
 
     def connection_changed(self, report):
         if self.data is None:
@@ -59,6 +61,9 @@ class PreviewCoordinator(DataUpdateCoordinator):
         data["operation"] = operation_preview(self.hass.states, self.cfg, now)
         # Never publish a pre-disconnection result as a fresh post-reconnect sample.
         data["performance"] = (("communication_unavailable" if report["status"] != "connected" else "awaiting_fresh_sample"), {"data": None, "raw_logging": "disabled", "read_only": True})
+        if "native" in data:
+            status, details = data["native"]
+            data["native"] = (status, dict(details, data=None, sample=None))
         self.async_set_updated_data(data)
 
     async def _async_update_data(self):
@@ -71,6 +76,7 @@ class PreviewCoordinator(DataUpdateCoordinator):
             self._calendar_status, self._calendar, self._cooling = status, report, cooling
             self._calendar_stamp = (month, now) if status in ("ready", "no_data") else None
         connection = await self.connection.sample()
+        native = await self.native.sample(now, zone, connection, self.connection.running)
         perf_status, perf = performance_preview(self.hass.states, self.cfg, snapshot["profile"], now, connection.get("connected_since"))
         if connection["status"] != "connected" and self.cfg.get("legacy_history"):
             perf_status, perf = "communication_unavailable", None
@@ -83,6 +89,7 @@ class PreviewCoordinator(DataUpdateCoordinator):
                          rule_count=len(scheduler["rules"]), milestone_count=len(snapshot["milestones"]))
         return {"operation": operation_preview(self.hass.states, self.cfg, now),
                 "migration": ("attention" if invalid else "preview", migration),
+                "native": native,
                 "scheduler": (snapshot["scheduler_status"], scheduler),
                 "calendar": (self._calendar_status, {"data": self._calendar, "cooling": self._cooling, "target": self.cfg["entity"], "milestones": [m for m in snapshot["milestones"] if self._calendar and self._calendar["start"] <= m["date"] < self._calendar["end"]], "read_only": True}),
                 "performance": (perf_status, {"data": perf, "raw_logging": "disabled", "read_only": True})}

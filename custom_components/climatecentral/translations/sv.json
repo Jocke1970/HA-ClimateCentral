@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "ClimateCentral",
-        "description": "Välj klimatenhet och felsensor. DEV5 är skrivskyddad gentemot maskinen. Aktivera äldre historik endast för den befintliga Lyfco-installationen. Inga maskinkommandon eller ändringar av dashboards utförs.",
+        "description": "Välj klimatenhet och felsensor. DEV6 är skrivskyddad gentemot maskinen. Aktivera äldre historik endast för den befintliga Lyfco-installationen. Inga maskinkommandon eller ändringar av dashboards utförs.",
         "data": {
           "entity": "Klimatenhet",
           "fault_entity": "Felsensor",
@@ -39,6 +39,28 @@
         "confirm": {
           "name": "Bekräfta kopiering",
           "description": "Kopierar lokala historik- och lagringsfiler utan att ändra originalen."
+        }
+      }
+    },
+    "configure_native": {
+      "name": "Konfigurera separat telemetri",
+      "description": "Sparar oberoende inställningar och kan logga separata mätvärden. Ingen maskinstyrning.",
+      "fields": {
+        "confirm": {
+          "name": "Bekräfta",
+          "description": "Bekräfta separata telemetriinställningar."
+        },
+        "enabled": {
+          "name": "Logga mätvärden",
+          "description": "Aktivera eller pausa separat loggning."
+        },
+        "settings": {
+          "name": "Inbyggda inställningar",
+          "description": "Komplett sensormappning och kalibrering, eller utelämna för att behålla nuvarande."
+        },
+        "generation": {
+          "name": "Verifierad generation",
+          "description": "Importera kalibrering från en migreringskopia i stället för manuella inställningar."
         }
       }
     }

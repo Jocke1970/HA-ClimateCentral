@@ -73,11 +73,12 @@ class EntryLifecycle(unittest.IsolatedAsyncioTestCase):
                      'homeassistant.helpers.start':mod('homeassistant.helpers.start',async_at_started=started),
                      'homeassistant.helpers.service':mod('homeassistant.helpers.service',async_register_admin_service=admin),
                      'homeassistant.exceptions':mod('homeassistant.exceptions',HomeAssistantError=RuntimeError),
-                     'voluptuous':mod('voluptuous',Schema=lambda value:value,Required=lambda value:value)}
+                     'voluptuous':mod('voluptuous',Schema=lambda value:value,Required=lambda value:value,Optional=lambda value:value)}
             # Reimport explicitly under isolated HA mocks, regardless of earlier legacy tests.
             with patch.dict(sys.modules, mocks):
                 sys.modules.pop('custom_components.climatecentral.coordinator',None)
                 sys.modules.pop('custom_components.climatecentral.connection_monitor',None)
+                sys.modules.pop('custom_components.climatecentral.native_monitor',None)
                 try:
                     self.assertTrue(await climatecentral.async_setup_entry(hass,entry))
                     data=entry.runtime_data.data
@@ -87,6 +88,8 @@ class EntryLifecycle(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(data['calendar'][0],'no_data')
                     self.assertEqual(data['performance'][0],'communication_unavailable')
                     self.assertEqual(data['performance'][1]['raw_logging'],'disabled')
+                    self.assertEqual(data['native'][0],'disabled')
+                    self.assertIn(('climatecentral','configure_native'),services)
                     self.assertEqual(forwarded,['sensor','binary_sensor'])
                     await callbacks['started'](hass)
                     online=NS(state='heat',attributes={}); offline=NS(state='unavailable',attributes={})
@@ -97,17 +100,37 @@ class EntryLifecycle(unittest.IsolatedAsyncioTestCase):
                     await callbacks['changed'](NS(data={'old_state':online,'new_state':offline}))
                     self.assertEqual(entry.runtime_data.connection.report()['today']['outages'],1)
                     self.assertEqual(entry.runtime_data.data['performance'][0],'communication_unavailable')
+                    handler=services[('climatecentral','configure_native')]
+                    with self.assertRaises(RuntimeError):
+                        await handler(NS(data={'confirm':False,'enabled':True}))
+                    with self.assertRaises(RuntimeError):
+                        await handler(NS(data={'confirm':True,'enabled':True,'settings':{}}))
+                    await handler(NS(data={'confirm':True,'enabled':True,'settings':{'sources':{'power':'sensor.power'}}}))
+                    native=entry.runtime_data.data['native']
+                    self.assertEqual(native[0],'recording')
+                    self.assertIsNone(native[1]['data'])
+                    paths=list(Path(td).glob('.storage/climatecentral_native/testentry/samples_*.jsonl'))
+                    self.assertEqual(len(paths),1)
+                    self.assertEqual(len(paths[0].read_text().splitlines()),1)
+                    await entry.runtime_data.async_request_refresh()
+                    self.assertEqual(len(paths[0].read_text().splitlines()),1)
+                    await handler(NS(data={'confirm':True,'enabled':False}))
+                    self.assertEqual(entry.runtime_data.data['native'][0],'disabled')
                     await callbacks['changed'](NS(data={'old_state':offline,'new_state':offline}))
                     self.assertEqual(entry.runtime_data.connection.report()['today']['outages'],1)
                     self.assertTrue(await climatecentral.async_unload_entry(hass,entry))
                     self.assertEqual(unloaded,['sensor','binary_sensor'])
                     self.assertNotIn(('climatecentral','stage_migration'),services)
+                    self.assertNotIn(('climatecentral','configure_native'),services)
                     self.assertNotIn('changed',callbacks)
                     self.assertTrue(await climatecentral.async_setup_entry(hass,entry))
                     self.assertEqual(len(static),1)
+                    self.assertIsNotNone(entry.runtime_data.data["native"][1]["periods"])
                     self.assertIn(('climatecentral','stage_migration'),services)
                     await climatecentral.async_unload_entry(hass,entry)
                     self.assertEqual(static[0][0],'/climatecentral/frontend')
-                    self.assertEqual(list(Path(td).iterdir()),[])
+                    self.assertEqual(entry.runtime_data.native.enabled,False)
+                    self.assertTrue(paths[0].exists())
+                    self.assertFalse((Path(td)/'packages').exists())
                 finally:
                     sys.modules.pop('custom_components.climatecentral.coordinator',None)

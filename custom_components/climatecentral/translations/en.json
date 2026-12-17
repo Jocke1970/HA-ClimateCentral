@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "ClimateCentral",
-        "description": "Select your climate device and fault sensor. DEV5 is read-only toward the machine. Opt in to legacy history only for the existing Lyfco installation. No device commands or dashboard changes are made.",
+        "description": "Select your climate device and fault sensor. DEV6 is read-only toward the machine. Opt in to legacy history only for the existing Lyfco installation. No device commands or dashboard changes are made.",
         "data": {
           "entity": "Climate device",
           "fault_entity": "Fault sensor",
@@ -39,6 +39,28 @@
         "confirm": {
           "name": "Confirm staging",
           "description": "Copies local history and storage files without changing the originals."
+        }
+      }
+    },
+    "configure_native": {
+      "name": "Configure native shadow telemetry",
+      "description": "Stores independent settings and optionally records separate samples. No device control.",
+      "fields": {
+        "confirm": {
+          "name": "Confirm",
+          "description": "Confirm isolated telemetry settings."
+        },
+        "enabled": {
+          "name": "Record samples",
+          "description": "Enable or disable the separate shadow logger."
+        },
+        "settings": {
+          "name": "Native settings",
+          "description": "Full sensor mapping and calibration object, or omit to retain existing settings."
+        },
+        "generation": {
+          "name": "Verified generation",
+          "description": "Import calibration from a staged migration instead of manual settings."
         }
       }
     }

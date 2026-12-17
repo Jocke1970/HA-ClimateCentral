@@ -23,6 +23,7 @@ async def async_setup_entry(hass, entry):
         coordinator.staged = await hass.async_add_executor_job(latest_stage, hass.config.path(), entry.entry_id, entry.data["entity"])
     except (OSError, ValueError):
         coordinator.staged = {"status": "invalid_stage", "control_enabled": False}
+    await coordinator.native.load()
     await coordinator.connection.load()
     try:
         await coordinator.async_config_entry_first_refresh()
@@ -30,6 +31,7 @@ async def async_setup_entry(hass, entry):
         await hass.config_entries.async_forward_entry_setups(entry, ["sensor", "binary_sensor"])
     except BaseException:
         await coordinator.connection.stop()
+        await coordinator.native.stop()
         raise
     stage_lock = asyncio.Lock()
 
@@ -48,6 +50,17 @@ async def async_setup_entry(hass, entry):
             await coordinator.async_request_refresh()
     async_register_admin_service(hass, DOMAIN, "stage_migration", stage_migration,
                                  schema=vol.Schema({vol.Required("confirm"): bool}))
+    async def configure_native(call):
+        if call.data.get("confirm") is not True:
+            raise HomeAssistantError("Confirm separate shadow recording settings")
+        try:
+            await coordinator.native.configure(call.data["enabled"], call.data.get("settings"), call.data.get("generation"))
+        except (OSError, ValueError, TypeError, KeyError) as err:
+            raise HomeAssistantError(str(err)) from err
+        await coordinator.async_request_refresh()
+    async_register_admin_service(hass, DOMAIN, "configure_native", configure_native,
+                                 schema=vol.Schema({vol.Required("confirm"): bool, vol.Required("enabled"): bool,
+                                                    vol.Optional("settings"): dict, vol.Optional("generation"): str}))
     return True
 
 
@@ -57,5 +70,7 @@ async def async_unload_entry(hass, entry):
     unloaded = await hass.config_entries.async_unload_platforms(entry, ["sensor", "binary_sensor"])
     if unloaded:
         hass.services.async_remove(DOMAIN, "stage_migration")
+        hass.services.async_remove(DOMAIN, "configure_native")
+        await entry.runtime_data.native.stop()
         await entry.runtime_data.connection.stop()
     return unloaded
