@@ -4,6 +4,8 @@ Home Assistant climate control, performance analysis and energy economics.
 
 ## Development status
 
+**2026.12.0b14-dev7** adds native cycle/defrost/filter diagnostics, matched active-heating economics and read-only scheduler handover preflight. See [dev7](docs/DEV7-native-diagnostics.md). Legacy remains authoritative; no control activation.
+
 **2026.12.0b14-dev6** adds opt-in native sensor sampling, independently persisted calibration/settings, verified settings import and isolated telemetry with day/week/month replay. See [dev6](docs/DEV6-native-telemetry.md). Legacy control and historical data remain authoritative.
 
 **2026.12.0b14-dev5** adds observed connectivity and outage history, independent meter diagnostics, immutable local migration staging, and matched historical cooling EER. See [dev5](docs/DEV5-migration-connectivity.md). Legacy ownership and the live installation remain unchanged; not a Marketplace installer.

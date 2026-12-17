@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "ClimateCentral",
-        "description": "Select your climate device and fault sensor. DEV6 is read-only toward the machine. Opt in to legacy history only for the existing Lyfco installation. No device commands or dashboard changes are made.",
+        "description": "Select your climate device and fault sensor. DEV7 is read-only toward the machine. Opt in to legacy history only for the existing Lyfco installation. No device commands or dashboard changes are made.",
         "data": {
           "entity": "Climate device",
           "fault_entity": "Fault sensor",
@@ -61,6 +61,16 @@
         "generation": {
           "name": "Verified generation",
           "description": "Import calibration from a staged migration instead of manual settings."
+        }
+      }
+    },
+    "reset_native_filter": {
+      "name": "Reset native filter counter",
+      "description": "Stores a reset timestamp for estimated fan runtime, without changing legacy counters.",
+      "fields": {
+        "confirm": {
+          "name": "Confirm",
+          "description": "Reset only the separate native filter counter."
         }
       }
     }

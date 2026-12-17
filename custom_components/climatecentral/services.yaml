@@ -24,3 +24,11 @@ configure_native:
       required: false
       selector:
         text:
+reset_native_filter:
+  name: Reset native filter counter
+  description: Store a new reset timestamp for native estimated fan runtime. Does not reset legacy counters.
+  fields:
+    confirm:
+      required: true
+      selector:
+        boolean:

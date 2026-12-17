@@ -72,7 +72,7 @@ def capture_legacy_states(states):
                          "gas_efficiency", "gas_vent_loss", "filter_limit"),
         "input_boolean": ("monthly_csv",),
         "input_text": ("outdoor_entity", "rh_inlet_entity", "rh_outlet_entity", "rh_room_entity", "rh_outdoor_entity"),
-        "sensor": ("telemetry", "net", "cycles", "defrost", "maintenance", "runtime_total",
+        "sensor": ("telemetry", "net", "cycles", "defrost", "maintenance", "filter", "runtime_total",
                    "runtime_daily", "runtime_weekly", "runtime_monthly", "recalculated_history"),
     }
     result = {}

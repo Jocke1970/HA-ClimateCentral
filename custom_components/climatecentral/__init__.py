@@ -61,6 +61,17 @@ async def async_setup_entry(hass, entry):
     async_register_admin_service(hass, DOMAIN, "configure_native", configure_native,
                                  schema=vol.Schema({vol.Required("confirm"): bool, vol.Required("enabled"): bool,
                                                     vol.Optional("settings"): dict, vol.Optional("generation"): str}))
+    async def reset_native_filter(call):
+        if call.data.get("confirm") is not True:
+            raise HomeAssistantError("Confirm resetting only the native filter counter")
+        import time
+        try:
+            await coordinator.native.reset_filter(time.time())
+        except (OSError,ValueError,TypeError) as err:
+            raise HomeAssistantError(str(err)) from err
+        await coordinator.async_request_refresh()
+    async_register_admin_service(hass,DOMAIN,"reset_native_filter",reset_native_filter,
+                                 schema=vol.Schema({vol.Required("confirm"):bool}))
     return True
 
 
@@ -71,6 +82,7 @@ async def async_unload_entry(hass, entry):
     if unloaded:
         hass.services.async_remove(DOMAIN, "stage_migration")
         hass.services.async_remove(DOMAIN, "configure_native")
+        hass.services.async_remove(DOMAIN, "reset_native_filter")
         await entry.runtime_data.native.stop()
         await entry.runtime_data.connection.stop()
     return unloaded

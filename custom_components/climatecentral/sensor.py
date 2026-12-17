@@ -14,7 +14,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 class PreviewSensor(CoordinatorEntity, SensorEntity):
     _attr_has_entity_name = False
-    _unrecorded_attributes = frozenset({"data", "cooling", "milestones", "rules", "history", "last", "timer", "sample", "periods", "settings"})
+    _unrecorded_attributes = frozenset({"data", "cooling", "milestones", "rules", "history", "last", "timer", "sample", "periods", "settings", "diagnostics", "filter"})
 
     def __init__(self, entry, key):
         super().__init__(entry.runtime_data)

@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "ClimateCentral",
-        "description": "Välj klimatenhet och felsensor. DEV6 är skrivskyddad gentemot maskinen. Aktivera äldre historik endast för den befintliga Lyfco-installationen. Inga maskinkommandon eller ändringar av dashboards utförs.",
+        "description": "Välj klimatenhet och felsensor. DEV7 är skrivskyddad gentemot maskinen. Aktivera äldre historik endast för den befintliga Lyfco-installationen. Inga maskinkommandon eller ändringar av dashboards utförs.",
         "data": {
           "entity": "Klimatenhet",
           "fault_entity": "Felsensor",
@@ -61,6 +61,16 @@
         "generation": {
           "name": "Verifierad generation",
           "description": "Importera kalibrering från en migreringskopia i stället för manuella inställningar."
+        }
+      }
+    },
+    "reset_native_filter": {
+      "name": "Nollställ separat filterräknare",
+      "description": "Sparar ny tidpunkt för nollställning av uppskattad fläktdrift. Äldre räknare ändras inte.",
+      "fields": {
+        "confirm": {
+          "name": "Bekräfta",
+          "description": "Nollställ endast den separata filterräknaren."
         }
       }
     }
