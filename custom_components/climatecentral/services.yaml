@@ -1,0 +1,6 @@
+stage_migration:
+  fields:
+    confirm:
+      required: true
+      selector:
+        boolean:

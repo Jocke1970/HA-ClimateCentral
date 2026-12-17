@@ -4,6 +4,8 @@ Home Assistant climate control, performance analysis and energy economics.
 
 ## Development status
 
+**2026.12.0b14-dev5** adds observed connectivity and outage history, independent meter diagnostics, immutable local migration staging, and matched historical cooling EER. See [dev5](docs/DEV5-migration-connectivity.md). Legacy ownership and the live installation remain unchanged; not a Marketplace installer.
+
 **2026.12.0b14-dev4** adds a single read-only ClimateCentral config entry with migration, scheduler, calendar and performance previews, plus an internally served frontend bundle. See [dev4 preview and validation](docs/DEV4-preview.md). No legacy controls or data are replaced yet.
 
 This is the initial source import of ClimateCentral `2026.12.0b14-dev3` on top of the complete b13 base. It is an experimental development snapshot, not a HACS release. The existing package-based deployment is still supported; see [b13 installation](README.txt) and [dev3 notes](README-b14-dev3.txt).

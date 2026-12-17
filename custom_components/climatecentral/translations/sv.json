@@ -3,13 +3,17 @@
     "step": {
       "user": {
         "title": "ClimateCentral",
-        "description": "Välj klimatenhet och felsensor. DEV4 är skrivskyddad. Aktivera äldre historik endast för den befintliga Lyfco-installationen. Inga maskinkommandon eller ändringar av dashboards utförs.",
+        "description": "Välj klimatenhet och felsensor. DEV5 är skrivskyddad gentemot maskinen. Aktivera äldre historik endast för den befintliga Lyfco-installationen. Inga maskinkommandon eller ändringar av dashboards utförs.",
         "data": {
           "entity": "Klimatenhet",
           "fault_entity": "Felsensor",
           "telemetry_entity": "Äldre telemetrisensor (valfri)",
           "defrost_entity": "Äldre avfrostningssensor (valfri)",
-          "legacy_history": "Läs befintlig Lyfco-historik och hjälpare"
+          "legacy_history": "Läs befintlig Lyfco-historik och hjälpare",
+          "power_entity": "Extern effektsensor (valfri)",
+          "energy_daily_entity": "Energi idag (valfri)",
+          "energy_monthly_entity": "Energi månad (valfri)",
+          "compressor_threshold": "Effektgräns för uppskattad kompressordrift (W)"
         },
         "data_description": {
           "legacy_history": "Endast för climate.lyfco_12k_duo. Lämna avstängd för andra enheter.",
@@ -25,6 +29,18 @@
     "abort": {
       "single_instance_allowed": "Endast en förhandsvisningsinstans stöds.",
       "already_configured": "Endast en förhandsvisningsinstans stöds."
+    }
+  },
+  "services": {
+    "stage_migration": {
+      "name": "Förbered migreringskopia",
+      "description": "Skapar en verifierad lokal kopia. Aktiverar inte styrning.",
+      "fields": {
+        "confirm": {
+          "name": "Bekräfta kopiering",
+          "description": "Kopierar lokala historik- och lagringsfiler utan att ändra originalen."
+        }
+      }
     }
   }
 }

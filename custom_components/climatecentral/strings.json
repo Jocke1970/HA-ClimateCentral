@@ -3,13 +3,17 @@
     "step": {
       "user": {
         "title": "ClimateCentral",
-        "description": "Select your climate device and fault sensor. DEV4 is read-only. Opt in to legacy history only for the existing Lyfco installation. No device commands or dashboard changes are made.",
+        "description": "Select your climate device and fault sensor. DEV5 is read-only toward the machine. Opt in to legacy history only for the existing Lyfco installation. No device commands or dashboard changes are made.",
         "data": {
           "entity": "Climate device",
           "fault_entity": "Fault sensor",
           "telemetry_entity": "Legacy telemetry sensor (optional)",
           "defrost_entity": "Legacy defrost sensor (optional)",
-          "legacy_history": "Read existing Lyfco history and helpers"
+          "legacy_history": "Read existing Lyfco history and helpers",
+          "power_entity": "External power sensor (optional)",
+          "energy_daily_entity": "Daily energy (optional)",
+          "energy_monthly_entity": "Monthly energy (optional)",
+          "compressor_threshold": "Estimated compressor threshold (W)"
         },
         "data_description": {
           "legacy_history": "Only for climate.lyfco_12k_duo. Leave disabled for other devices.",
@@ -25,6 +29,18 @@
     "abort": {
       "single_instance_allowed": "Only one preview instance is supported.",
       "already_configured": "Only one preview instance is supported."
+    }
+  },
+  "services": {
+    "stage_migration": {
+      "name": "Stage migration snapshot",
+      "description": "Creates a verified local copy. Does not enable control.",
+      "fields": {
+        "confirm": {
+          "name": "Confirm staging",
+          "description": "Copies local history and storage files without changing the originals."
+        }
+      }
     }
   }
 }

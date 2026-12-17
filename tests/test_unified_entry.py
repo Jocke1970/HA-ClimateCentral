@@ -25,11 +25,32 @@ class MockCoordinator:
     async def async_config_entry_first_refresh(self):
         self.data = await self._async_update_data()
 
+    def async_set_updated_data(self, data):
+        self.data = data
+
+    async def async_request_refresh(self):
+        self.data = await self._async_update_data()
+
 
 class EntryLifecycle(unittest.IsolatedAsyncioTestCase):
     async def test_config_entry_preview_setup_unload_and_readd(self):
         with tempfile.TemporaryDirectory() as td:
             static, forwarded, unloaded = [], [], []
+            callbacks, services, saved = {}, {}, {}
+            class MockStore:
+                def __init__(self, hass, version, key): self.key=key
+                async def async_load(self): return saved.get(self.key)
+                async def async_save(self, data): saved[self.key]=data
+            def listen(hass, ids, callback):
+                callbacks["changed"]=callback
+                return lambda: callbacks.pop("changed",None)
+            def started(hass, callback):
+                callbacks["started"]=callback
+                return lambda: callbacks.pop("started",None)
+            def stopping(event, callback):
+                callbacks["stop"]=callback
+                return lambda: callbacks.pop("stop",None)
+            def admin(hass, domain, name, handler, **kwargs): services[(domain,name)]=handler
             async def register(paths):
                 static.extend(paths)
             async def forward(entry, platforms):
@@ -40,16 +61,23 @@ class EntryLifecycle(unittest.IsolatedAsyncioTestCase):
             async def executor(func, *args):
                 return func(*args)
             hass = NS(data={}, config=NS(path=lambda *paths: str(Path(td).joinpath(*paths)),time_zone='Europe/Stockholm',components={'climatecentral_scheduler'}),
-                      states={}, services=NS(has_service=lambda *args: False), http=NS(async_register_static_paths=register),
+                      states={}, services=NS(has_service=lambda *args: False, async_remove=lambda d,n:services.pop((d,n),None)), bus=NS(async_listen_once=stopping), http=NS(async_register_static_paths=register),
                       async_add_executor_job=executor, config_entries=NS(async_forward_entry_setups=forward, async_unload_platforms=unload))
-            entry = NS(data={'entity':'climate.lyfco_12k_duo','fault_entity':'binary_sensor.problem','legacy_history':True})
+            entry = NS(entry_id='testentry',data={'entity':'climate.lyfco_12k_duo','fault_entity':'binary_sensor.problem','legacy_history':True})
             mocks = {'homeassistant':mod('homeassistant'), 'homeassistant.components':mod('homeassistant.components'),
                      'homeassistant.components.http':mod('homeassistant.components.http',StaticPathConfig=lambda *args:args),
                      'homeassistant.helpers':mod('homeassistant.helpers'),
-                     'homeassistant.helpers.update_coordinator':mod('homeassistant.helpers.update_coordinator',DataUpdateCoordinator=MockCoordinator)}
+                     'homeassistant.helpers.update_coordinator':mod('homeassistant.helpers.update_coordinator',DataUpdateCoordinator=MockCoordinator),
+                     'homeassistant.helpers.storage':mod('homeassistant.helpers.storage',Store=MockStore),
+                     'homeassistant.helpers.event':mod('homeassistant.helpers.event',async_track_state_change_event=listen),
+                     'homeassistant.helpers.start':mod('homeassistant.helpers.start',async_at_started=started),
+                     'homeassistant.helpers.service':mod('homeassistant.helpers.service',async_register_admin_service=admin),
+                     'homeassistant.exceptions':mod('homeassistant.exceptions',HomeAssistantError=RuntimeError),
+                     'voluptuous':mod('voluptuous',Schema=lambda value:value,Required=lambda value:value)}
             # Reimport explicitly under isolated HA mocks, regardless of earlier legacy tests.
             with patch.dict(sys.modules, mocks):
                 sys.modules.pop('custom_components.climatecentral.coordinator',None)
+                sys.modules.pop('custom_components.climatecentral.connection_monitor',None)
                 try:
                     self.assertTrue(await climatecentral.async_setup_entry(hass,entry))
                     data=entry.runtime_data.data
@@ -57,13 +85,28 @@ class EntryLifecycle(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(data['migration'][1]['legacy_active'],['climatecentral_scheduler'])
                     self.assertFalse(data['scheduler'][1]['ready'])
                     self.assertEqual(data['calendar'][0],'no_data')
-                    self.assertEqual(data['performance'][0],'unavailable')
+                    self.assertEqual(data['performance'][0],'communication_unavailable')
                     self.assertEqual(data['performance'][1]['raw_logging'],'disabled')
-                    self.assertEqual(forwarded,['sensor'])
+                    self.assertEqual(forwarded,['sensor','binary_sensor'])
+                    await callbacks['started'](hass)
+                    online=NS(state='heat',attributes={}); offline=NS(state='unavailable',attributes={})
+                    hass.states[entry.data['entity']]=online
+                    await callbacks['changed'](NS(data={'old_state':None,'new_state':online}))
+                    self.assertEqual(entry.runtime_data.connection.report()['status'],'connected')
+                    hass.states[entry.data['entity']]=offline
+                    await callbacks['changed'](NS(data={'old_state':online,'new_state':offline}))
+                    self.assertEqual(entry.runtime_data.connection.report()['today']['outages'],1)
+                    self.assertEqual(entry.runtime_data.data['performance'][0],'communication_unavailable')
+                    await callbacks['changed'](NS(data={'old_state':offline,'new_state':offline}))
+                    self.assertEqual(entry.runtime_data.connection.report()['today']['outages'],1)
                     self.assertTrue(await climatecentral.async_unload_entry(hass,entry))
-                    self.assertEqual(unloaded,['sensor'])
+                    self.assertEqual(unloaded,['sensor','binary_sensor'])
+                    self.assertNotIn(('climatecentral','stage_migration'),services)
+                    self.assertNotIn('changed',callbacks)
                     self.assertTrue(await climatecentral.async_setup_entry(hass,entry))
                     self.assertEqual(len(static),1)
+                    self.assertIn(('climatecentral','stage_migration'),services)
+                    await climatecentral.async_unload_entry(hass,entry)
                     self.assertEqual(static[0][0],'/climatecentral/frontend')
                     self.assertEqual(list(Path(td).iterdir()),[])
                 finally:

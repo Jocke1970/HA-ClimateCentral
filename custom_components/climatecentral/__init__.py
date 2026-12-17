@@ -1,10 +1,15 @@
 """Unified config entry, deliberately read-only during migration preview."""
 from pathlib import Path
+import asyncio
 from .const import DOMAIN
 
 
 async def async_setup_entry(hass, entry):
     from homeassistant.components.http import StaticPathConfig
+    from homeassistant.exceptions import HomeAssistantError
+    from homeassistant.helpers.service import async_register_admin_service
+    import voluptuous as vol
+    from .staging import stage, latest_stage, capture_legacy_states
     from .coordinator import PreviewCoordinator
 
     domain_data = hass.data.setdefault(DOMAIN, {})
@@ -14,13 +19,43 @@ async def async_setup_entry(hass, entry):
         ])
         domain_data["static_registered"] = True
     coordinator = PreviewCoordinator(hass, entry)
-    await coordinator.async_config_entry_first_refresh()
-    entry.runtime_data = coordinator
-    await hass.config_entries.async_forward_entry_setups(entry, ["sensor"])
+    try:
+        coordinator.staged = await hass.async_add_executor_job(latest_stage, hass.config.path(), entry.entry_id, entry.data["entity"])
+    except (OSError, ValueError):
+        coordinator.staged = {"status": "invalid_stage", "control_enabled": False}
+    await coordinator.connection.load()
+    try:
+        await coordinator.async_config_entry_first_refresh()
+        entry.runtime_data = coordinator
+        await hass.config_entries.async_forward_entry_setups(entry, ["sensor", "binary_sensor"])
+    except BaseException:
+        await coordinator.connection.stop()
+        raise
+    stage_lock = asyncio.Lock()
+
+    async def stage_migration(call):
+        if call.data.get("confirm") is not True:
+            raise HomeAssistantError("Confirm staging an immutable local migration snapshot")
+        async with stage_lock:
+            try:
+                legacy = entry.data.get("legacy_history", False)
+                captured = capture_legacy_states(hass.states) if legacy else None
+                result = await hass.async_add_executor_job(stage, hass.config.path(), entry.entry_id,
+                                                           entry.data["entity"], legacy, captured)
+            except (OSError, ValueError, TypeError, KeyError) as err:
+                raise HomeAssistantError(str(err)) from err
+            coordinator.staged = result
+            await coordinator.async_request_refresh()
+    async_register_admin_service(hass, DOMAIN, "stage_migration", stage_migration,
+                                 schema=vol.Schema({vol.Required("confirm"): bool}))
     return True
 
 
 async def async_unload_entry(hass, entry):
     # Coordinator stops polling when its final entity listener is removed.
     # Static URL stays registered once per HA process; no dashboard edits made.
-    return await hass.config_entries.async_unload_platforms(entry, ["sensor"])
+    unloaded = await hass.config_entries.async_unload_platforms(entry, ["sensor", "binary_sensor"])
+    if unloaded:
+        hass.services.async_remove(DOMAIN, "stage_migration")
+        await entry.runtime_data.connection.stop()
+    return unloaded

@@ -2,7 +2,8 @@
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-NAMES = {"migration": ("Migration preview", "mdi:clipboard-check-outline"), "scheduler": ("Scheduler preview", "mdi:calendar-clock"),
+NAMES = {"operation": ("Operation preview", "mdi:engine-outline"),
+         "migration": ("Migration preview", "mdi:clipboard-check-outline"), "scheduler": ("Scheduler preview", "mdi:calendar-clock"),
          "calendar": ("Calendar preview", "mdi:calendar-month"), "performance": ("Performance preview", "mdi:gauge")}
 
 
@@ -12,7 +13,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 class PreviewSensor(CoordinatorEntity, SensorEntity):
     _attr_has_entity_name = False
-    _unrecorded_attributes = frozenset({"data", "milestones", "rules", "history", "last", "timer"})
+    _unrecorded_attributes = frozenset({"data", "cooling", "milestones", "rules", "history", "last", "timer"})
 
     def __init__(self, entry, key):
         super().__init__(entry.runtime_data)

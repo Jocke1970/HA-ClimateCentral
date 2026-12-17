@@ -32,5 +32,9 @@ class ClimateCentralConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             vol.Optional("telemetry_entity"): entity("sensor"),
             vol.Optional("defrost_entity"): entity("sensor"),
             vol.Optional("legacy_history", default=False): bool,
+            vol.Optional("power_entity"): entity("sensor"),
+            vol.Optional("energy_daily_entity"): entity("sensor"),
+            vol.Optional("energy_monthly_entity"): entity("sensor"),
+            vol.Optional("compressor_threshold", default=300): vol.All(vol.Coerce(int), vol.Range(min=100, max=2000)),
         })
         return self.async_show_form(step_id="user", data_schema=self.add_suggested_values_to_schema(schema, user_input or {}), errors=errors)
