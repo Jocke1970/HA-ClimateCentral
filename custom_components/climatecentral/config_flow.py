@@ -1,9 +1,11 @@
 """Select the source entities, never start or modify a climate device."""
+import datetime as dt
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.helpers import selector
 from .const import DOMAIN
 from .pricing import price_settings, CURRENT, MONTHLY
+from .economy_history import history_settings, verified_history
 
 
 def entity(domain):
@@ -52,7 +54,13 @@ class PriceOptionsFlow(config_entries.OptionsFlow):
         if user_input is not None:
             try:
                 price_settings(user_input)
-            except ValueError:
+                link=history_settings(user_input)
+                if link is not None:
+                    generation,cutover=link
+                    if cutover>dt.datetime.now(dt.timezone.utc).timestamp():
+                        raise ValueError("Future cutover")
+                    await self.hass.async_add_executor_job(verified_history,self.hass.config.path(),self.config_entry.entry_id,self.config_entry.data["entity"],generation)
+            except (OSError,ValueError,TypeError,KeyError):
                 errors["base"]="invalid_price"
             else:
                 return self.async_create_entry(title="",data=user_input)
@@ -63,6 +71,8 @@ class PriceOptionsFlow(config_entries.OptionsFlow):
             vol.Optional("fallback_price_entity"):entity("sensor"),
             vol.Optional("manual_gross_price"):vol.All(vol.Coerce(float),vol.Range(min=-100,max=10000)),
             vol.Required("price_contract",default="spot"):selector.SelectSelector(selector.SelectSelectorConfig(options=["spot","monthly"],translation_key="price_contract")),
+            vol.Optional("history_generation"):str,
+            vol.Optional("history_cutover"):str,
             vol.Required("reference_watts",default=1500):vol.All(vol.Coerce(float),vol.Range(min=1,max=100000)),
         })
         return self.async_show_form(step_id="init",data_schema=self.add_suggested_values_to_schema(schema,user_input if user_input is not None else self.config_entry.options),errors=errors)

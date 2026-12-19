@@ -107,7 +107,12 @@ class UnifiedPreview(unittest.TestCase):
     def test_bundled_engines_and_card_match_legacy_baseline(self):
         component = ROOT / 'custom_components/climatecentral'
         for name, old in [('schedule_engine.py','climatecentral_scheduler'),('history_engine.py','climatecentral_history'),('performance_engine.py','climatecentral_performance')]:
-            self.assertEqual((component/name).read_bytes(), (ROOT/'legacy/custom_components'/old/'engine.py').read_bytes())
+            baseline=(ROOT/'legacy/custom_components'/old/'engine.py').read_bytes()
+            if name=="history_engine.py":
+                baseline=baseline.replace(b"zone, now=None):",b"zone, now=None, before=None):").replace(
+                    b"        cursor=ta\n        while cursor<tb:",b"        cursor=ta\n        interval_end=min(tb,before) if before is not None else tb\n        while cursor<interval_end:").replace(
+                    b"stop=min(tb,midnight); duration=stop-cursor",b"stop=min(interval_end,midnight); duration=stop-cursor")
+            self.assertEqual((component/name).read_bytes(),baseline)
         self.assertEqual((component/'frontend/climatecentral-card.js').read_bytes(), (ROOT/'www/lyfco_12k_duo/climatecentral-card.js').read_bytes())
         self.assertTrue(json.loads((component/'manifest.json').read_text())['config_flow'])
         self.assertEqual(json.loads((component/'strings.json').read_text()), json.loads((component/'translations/en.json').read_text()))

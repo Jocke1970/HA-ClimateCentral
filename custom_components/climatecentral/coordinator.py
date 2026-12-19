@@ -11,7 +11,8 @@ from .preview import performance_preview, scheduler_preview, operation_preview
 from .connection_monitor import ConnectionMonitor
 from .native_monitor import NativeMonitor
 from .handover import preflight
-from .pricing import select_prices, live_costs
+from .pricing import select_prices, live_costs, matched_month
+from .economy_history import linked_report
 from .price_archive import PriceArchive
 from .native import reading
 from .performance_engine import bounded
@@ -56,6 +57,9 @@ class PreviewCoordinator(DataUpdateCoordinator):
         self._cooling = None
         self._calendar_status = "not_selected"
         self._calendar_stamp = None
+        self._linked_history = {"status":"not_linked"}
+        self._linked_key = None
+        self._linked_stamp = None
         self.staged = None
         self.scheduler = None
         self.card_resource = {"status": "pending"}
@@ -108,7 +112,7 @@ class PreviewCoordinator(DataUpdateCoordinator):
             operation_cfg["compressor_threshold"]=settings.get("heat_threshold",300)
             if getattr(self.hass.states.get(self.cfg["entity"]),"state",None)=="cool":
                 operation_cfg["compressor_threshold"]=settings.get("cool_threshold",300)
-        operation=operation_preview(self.hass.states,operation_cfg,now)
+        operation=operation_preview(self.hass.states,operation_cfg,now.astimezone(zone))
         gas_settings=settings.get("economy",{})
         gas_source=settings.get("sources",{}).get("gas_price")
         gas_price=gas_settings.get("gas_price_sek_kg")
@@ -121,8 +125,19 @@ class PreviewCoordinator(DataUpdateCoordinator):
         elif gas_source:
             gas_price=reading(self.hass.states,gas_source,"gas",now,86400)
         costs=live_costs(price_cfg,current_price,monthly_price,operation[1],native[1].get("data"),gas_price,gas_settings,now.astimezone(zone))
+        costs["monthly_matched"]=matched_month(native[1].get("periods"),month,costs["contract"])
+        costs["preferred_month_basis"]="matched_observed_estimate" if costs["contract"]=="spot" else "monthly_price_estimate"
         archive=await self.prices.update(costs)
-        economics=("ready" if current_price["value"] is not None else "no_price", {"target":self.cfg["entity"],"data":costs,"archive":archive})
+        options=getattr(self.entry,"options",{})
+        key=(month,options.get("history_generation"),options.get("history_cutover"))
+        if self._linked_key!=key or self._linked_stamp is None or (now-self._linked_stamp).total_seconds()>=300:
+            try:
+                self._linked_history=await self.hass.async_add_executor_job(linked_report,self.hass.config.path(),self.entry.entry_id,self.cfg["entity"],options,zone,now)
+            except (OSError,ValueError,TypeError,KeyError,AttributeError,OverflowError):
+                self._linked_history={"status":"invalid_source"}
+                _LOGGER.warning("ClimateCentral history link could not be verified",exc_info=True)
+            self._linked_key,self._linked_stamp=key,now
+        economics=("ready" if current_price["value"] is not None else "no_price", {"target":self.cfg["entity"],"data":costs,"archive":archive,"history":self._linked_history})
         perf_status, perf = performance_preview(self.hass.states, self.cfg, snapshot["profile"], now, connection.get("connected_since"))
         if connection["status"] != "connected" and self.cfg.get("legacy_history"):
             perf_status, perf = "communication_unavailable", None

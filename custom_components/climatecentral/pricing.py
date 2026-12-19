@@ -69,6 +69,9 @@ def price_reading(states, entity, now, monthly=False, net=False):
         return None
     return {"value":v,"source":entity,"timestamp":as_of.timestamp(),"month":current_month,
             "price_basis":attrs.get("price_basis"),"estimated":attrs.get("status")=="estimated",
+            "source_as_of":raw_as_of.timestamp() if raw_as_of else None,
+            "tariff_versions":attrs.get("tariff_versions"),"transfer_rate":attrs.get("transfer_rate"),
+            "revision":attrs.get("revision"),"interval_policy":"quarter_v1",
             "basis":"variable_net" if net else "variable_gross"}
 
 
@@ -84,7 +87,11 @@ def select_prices(states, options, now):
                      "month":now.strftime("%Y-%m"),"basis":"variable_gross","estimated":True,"fallback":True}
     if current is None:
         current={"value":None,"source":None,"timestamp":None,"month":now.strftime("%Y-%m"),"basis":"variable_gross","estimated":True}
-    current["contract"]=cfg["price_contract"]
+    source_contract={"spot":"spot","fixed":"monthly","monthly_variable":"monthly","monthly_average_spot":"monthly"}.get(current.get("price_basis"))
+    current["contract"]=source_contract or cfg["price_contract"]
+    current["configured_contract"]=cfg["price_contract"]
+    current["contract_mismatch"]=source_contract is not None and source_contract!=cfg["price_contract"]
+    current["interval_policy"]="quarter_v1"
     monthly=price_reading(states,cfg["monthly_price_entity"],now,monthly=True)
     if monthly is None and cfg["price_contract"]=="monthly" and current.get("source")=="manual":
         monthly=dict(current,estimated=True)
@@ -121,12 +128,12 @@ def live_costs(cfg, current, monthly, operation, result, gas_price, gas_settings
             "direct_sek_h":float(cfg["reference_watts"])/1000*price if price is not None else None,
             "direct_sek_kwh":price,"gas_sek_kwh":gas,"gas_sek_kg":gas_price,
             "thermal_sek_kwh":costs,"monthly_kwh":energy,
-            "month":now.strftime("%Y-%m"),"contract":cfg["price_contract"],
+            "month":now.strftime("%Y-%m"),"contract":current.get("contract",cfg["price_contract"]),
             "monthly_estimate_sek":energy*monthly["value"] if monthly is not None and energy is not None else None}
 
 
 def price_for_interval(left,right,ta,tb,zone):
-    """New gross observations only. Do not span a tariff hour/month or switch sources."""
+    """Price only observed, stable intervals. Preserve DEV12 hour-policy replay."""
     a,b=left.get("price"),right.get("price")
     if not isinstance(a,dict) or not isinstance(b,dict) or a.get("basis")!="variable_gross" or b.get("basis")!="variable_gross":
         return None
@@ -134,10 +141,85 @@ def price_for_interval(left,right,ta,tb,zone):
         return None
     if not a.get("source") or b.get("value") is None or a.get("value")!=b.get("value"):
         return None
-    # Crossing an hour may cross a spot or network tariff window. Skip the
-    # boundary interval rather than applying a newly observed rate backward.
+    policy=a.get("interval_policy","hour_v0")
+    if policy!=b.get("interval_policy","hour_v0") or policy not in ("hour_v0","quarter_v1"):
+        return None
+    if policy=="quarter_v1" and any(a.get(k)!=b.get(k) for k in ("price_basis","tariff_versions","transfer_rate","fallback")):
+        return None
+    # No validity interval is exposed by EnergyInsights. An observation
+    # cannot prove the price on both sides of a boundary, so omit the
+    # crossing interval; never allocate the right-hand price backwards.
     x=dt.datetime.fromtimestamp(ta,zone)
     y=dt.datetime.fromtimestamp(tb,zone)
     if (x.date(),x.hour,x.utcoffset())!=(y.date(),y.hour,y.utcoffset()):
         return None
+    if policy=="quarter_v1":
+        if x.minute//15!=y.minute//15:
+            return None
+        if a.get("month")!=x.strftime("%Y-%m") or b.get("month")!=y.strftime("%Y-%m"):
+            return None
+        if not all(bounded(p.get("timestamp"),t-7200,t+30) is not None for p,t in ((a,ta),(b,tb))):
+            return None
     return bounded(a.get("value"),-100,10000)
+
+
+def matched_month(periods, month, contract):
+    """Distinguish matched meter estimate from extrapolated monthly average."""
+    report=(periods or {}).get("month") or {}
+    if report.get("start","")[:7]!=month:
+        return None
+    row=report.get("total") or {}
+    seconds=row.get("meter_seconds",0)
+    priced=row.get("priced_meter_seconds",0)
+    return {"month":month,"contract":contract,"cost_sek":row.get("meter_cost_sek"),
+            "energy_kwh":row.get("priced_meter_kwh"),"observed_energy_kwh":row.get("electricity_kwh"),
+            "matched_seconds":priced,"observed_seconds":seconds,
+            "coverage_percent":100*priced/seconds if seconds>0 else None,
+            "kind":"matched_observed_estimate"}
+
+def month_key(value):
+    if not isinstance(value,str) or not re.fullmatch(r"\d{4}-\d{2}",value):
+        raise ValueError("Invalid archive month")
+    dt.date.fromisoformat(value+"-01")
+    return value
+
+
+def advance_months(months, active, data):
+    """Pure transition. Preserve paired energy/price estimates and matched costs separately."""
+    month=month_key(data["month"])
+    if active and month<active:
+        return months,active
+    new=dict(months)
+    old=months.get(month,{})
+    stamp=bounded(data.get("calculated_at"),0,1e11)
+    if stamp is None:
+        return months,active
+    if stamp < max(old.get(k,0) for k in ("observed_at","matched_observed_at","price_observed_at")):
+        return months,active
+    price=data.get("monthly_price")
+    row=dict(old)
+    if price is not None and price.get("month")==month and bounded(price.get("value"),-100,10000) is not None:
+        energy=bounded(data.get("monthly_kwh"),0,1e12)
+        rate=price["value"]
+        # The price may change while the device's energy counter is unavailable.
+        # Keep the new rate separately; never pair it with an invented counter.
+        last_price={"value":rate,"source":price.get("source"),"revision":price.get("revision"),
+                    "estimated":price.get("estimated")}
+        if row.get("last_price")!=last_price:
+            row["last_price"]=last_price
+            row["price_observed_at"]=stamp
+        if energy is not None or not old:
+            pair={"month":month,"price":rate,"source":price.get("source"),"energy_kwh":energy,
+                  "cost_sek":energy*rate if energy is not None else None,"kind":"last_observed_estimate"}
+            if any(row.get(k)!=v for k,v in pair.items()) or "observed_at" not in row:
+                row.update(pair,observed_at=stamp)
+    matched=data.get("monthly_matched")
+    if matched and matched.get("month")==month and matched.get("matched_seconds",0)>0:
+        if row.get("matched")!=matched:
+            row["matched"]=matched
+            row["matched_observed_at"]=stamp
+    if row:
+        new[month]=row
+    # Advance even if no valid new-month price exists. A subsequent clock
+    # rollback or stale sensor cannot reopen the previous month.
+    return new,month

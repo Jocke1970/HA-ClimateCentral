@@ -223,6 +223,7 @@ def _summarize(row):
             if not basin["priced_seconds"]: basin["cost_sek"]=None
             basin["ratio"] = basin["thermal_kwh"]/basin["electricity_kwh"] if basin["electricity_kwh"]>0 else None
     if not row["priced_meter_seconds"]: row["meter_cost_sek"]=None
+    row["price_coverage_percent"]=100*row["priced_meter_seconds"]/row["meter_seconds"] if row["meter_seconds"] else None
     for comparison in (*row["economy"].values(), *row["economy_gross"].values()): economy.summarize(comparison)
     return row
 
@@ -263,11 +264,12 @@ def read_records(directory,target,lo,hi,months=None,validate_thermal=True):
     return rows, conflicts, invalid
 
 
-def aggregate(directory, target, anchor, view, zone, now):
+def aggregate(directory, target, anchor, view, zone, now, after=None):
     """Raw original inputs remain unchanged. No interpolation across sessions, gaps,
     disconnected/reconnected climate or model changes; independent meter coverage."""
     start,end = bounds(anchor,view)
     lo,hi = (dt.datetime.combine(d,dt.time(),zone).timestamp() for d in (start,end))
+    if after is not None: lo=max(lo,after)
     months = {(start-dt.timedelta(days=1)).strftime("%Y-%m"),start.strftime("%Y-%m"),end.strftime("%Y-%m")}
     days = {(start+dt.timedelta(days=i)).isoformat(): bucket() for i in range((end-start).days)}
     # Include the preceding day for cycle/defrost context, never include its

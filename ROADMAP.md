@@ -50,3 +50,13 @@ monthly estimates archive. Remaining: real HA testing, verify source timing and
 coverage (including quarter-hour tariff transitions), closed-month settlement
 reconciliation if authoritative historical prices become available, and eventual
 retirement of legacy YAML/CSV price paths through verified migration.
+
+- DEV13: quarter-hour provenance, versioned interval policy, monthly
+  archive rollover guard, separate matched cost/coverage and explicit
+  verified legacy/native history link with disjoint ownership windows.
+  No live data or legacy files modified. Remaining: real HA testing,
+  confirm actual EnergyInsights updates around quarter boundaries and
+  tariff changes, compare linked report against original calendar,
+  validate settings and native history before disabling legacy authors,
+  complete legacy calendar/milestone migration and final invoiced
+  settlement if authoritative historical prices are available.

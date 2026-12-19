@@ -105,6 +105,13 @@ def operation_preview(states, config, now):
         st = states.get(entity) if entity else None
         val = bounded(st.state, 0, 1e12) if st else None
         unit = st.attributes.get("unit_of_measurement") if st else None
+        if key=="energy_monthly_entity" and st:
+            # Do not multiply a previous-month counter by a new-month price.
+            stamp=getattr(st,"last_updated",None) or getattr(st,"last_reported",None)
+            if not stamp or stamp.tzinfo is None or stamp.astimezone(now.tzinfo).strftime("%Y-%m")!=now.strftime("%Y-%m"):
+                return None
+            if st.attributes.get("month",now.strftime("%Y-%m"))!=now.strftime("%Y-%m"):
+                return None
         return val * (0.001 if unit == "Wh" else 1) if val is not None and unit in ("Wh", "kWh") else None
     return activity, {"target": config["entity"], "connectivity": connection,
         "mode": climate.state if connection == "connected" else None,

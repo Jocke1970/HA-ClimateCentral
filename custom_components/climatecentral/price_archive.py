@@ -1,6 +1,7 @@
-"""Durable last observed month estimate. Closed months are never repriced."""
+"""Last observed monthly estimates; completed months can never be reopened."""
 import logging
 from homeassistant.helpers.storage import Store
+from .pricing import advance_months, month_key
 
 _LOGGER=logging.getLogger(__name__)
 
@@ -10,6 +11,7 @@ class PriceArchive:
         self.store=Store(hass,1,"climatecentral.price_months."+entry.entry_id)
         self.target=entry.data["entity"]
         self.months={}
+        self.active_month=None
         self.error=False
 
     async def load(self):
@@ -18,29 +20,27 @@ class PriceArchive:
             if stored is not None:
                 if stored.get("target")!=self.target or not isinstance(stored.get("months"),dict):
                     raise ValueError("Invalid price archive")
-                self.months=stored["months"]
+                months=stored["months"]
+                for key,row in months.items():
+                    month_key(key)
+                    if not isinstance(row,dict):
+                        raise ValueError("Invalid archive row")
+                active=stored.get("active_month") or max(months,default=None)
+                if active is not None and month_key(active)<max(months,default=active):
+                    raise ValueError("Invalid active month")
+                self.months,self.active_month=months,active
         except (OSError,ValueError,TypeError,AttributeError):
             self.error=True
             _LOGGER.exception("Price archive invalid; preserving original")
 
     async def update(self,data):
-        month=data["month"]
-        price=data["monthly_price"]
-        if not self.error and price is not None and price.get("month")==month and month>=max(self.months,default=month):
-            old=self.months.get(month)
-            row={"month":month,"price":price["value"],"source":price["source"],
-                 "energy_kwh":data["monthly_kwh"],"cost_sek":data["monthly_estimate_sek"],
-                 "kind":"last_observed_estimate"}
-            if old and row["energy_kwh"] is None and old.get("energy_kwh") is not None:
-                return {"months":self.months,"status":"ready"}
-            # Leave older months immutable. Save only changing observations.
-            if old is None or any(old.get(k)!=v for k,v in row.items()):
-                row["observed_at"]=data["calculated_at"]
-                new={**self.months,month:row}
-                try:
-                    await self.store.async_save({"target":self.target,"months":new})
-                    self.months=new
-                except (OSError,ValueError,TypeError):
-                    self.error=True
-                    _LOGGER.exception("Price archive write failed")
-        return {"months":self.months,"status":"error" if self.error else "ready"}
+        if not self.error:
+            try:
+                new,active=advance_months(self.months,self.active_month,data)
+                if new!=self.months or active!=self.active_month:
+                    await self.store.async_save({"target":self.target,"months":new,"active_month":active})
+                    self.months,self.active_month=new,active
+            except (OSError,ValueError,TypeError,KeyError):
+                self.error=True
+                _LOGGER.exception("Price archive write failed")
+        return {"months":self.months,"active_month":self.active_month,"status":"error" if self.error else "ready"}

@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "ClimateCentral",
-        "description": "Välj klimatenhet och felsensor. DEV12 startar i förhandsvisningsläge. Schemaläggaren kräver uttrycklig verifierad aktivering. Aktivera äldre historik endast för den befintliga Lyfco-installationen. Det medföljande kortet registreras automatiskt i lagringsläge.",
+        "description": "Välj klimatenhet och felsensor. DEV13 startar i förhandsvisningsläge. Schemaläggaren kräver uttrycklig verifierad aktivering. Aktivera äldre historik endast för den befintliga Lyfco-installationen. Det medföljande kortet registreras automatiskt i lagringsläge.",
         "data": {
           "entity": "Klimatenhet",
           "fault_entity": "Felsensor",
@@ -135,12 +135,18 @@
           "fallback_price_entity": "Alternativ bruttoprissensor",
           "manual_gross_price": "Manuellt bruttopris (SEK/kWh)",
           "price_contract": "Elprisavtal",
-          "reference_watts": "Referenselement (W)"
+          "reference_watts": "Referenselement (W)",
+          "history_generation": "Verifierad historikgeneration (valfri)",
+          "history_cutover": "Historikens brytpunkt (ISO med tidszon)"
+        },
+        "data_description": {
+          "history_generation": "SHA-256 från stage_migration. Båda historikfälten krävs för länkning.",
+          "history_cutover": "Exempel: 2026-12-19T18:00:00+01:00. Äldre CSV före, native efter."
         }
       }
     },
     "error": {
-      "invalid_price": "Kontrollera prisinställningarna."
+      "invalid_price": "Kontrollera pris- och historikinställningar."
     }
   },
   "selector": {

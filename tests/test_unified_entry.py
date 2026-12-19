@@ -108,6 +108,11 @@ class EntryLifecycle(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(data['native'][0],'disabled')
                     self.assertEqual(data['economics'][0],'no_price')
                     self.assertIsNone(data['economics'][1]['data']['lyfco_sek_h'])
+                    self.assertEqual(data['economics'][1]['history']['status'],'not_linked')
+                    prices=entry.runtime_data.prices
+                    current_month=prices.active_month
+                    self.assertIn('climatecentral.price_months.testentry',saved)
+                    self.assertEqual(saved['climatecentral.price_months.testentry']['active_month'],current_month)
                     self.assertIn('legacy_scheduler_active',data['scheduler'][1]['handover']['blockers'])
                     self.assertIn(('climatecentral','reset_native_filter'),services)
                     self.assertIn(('climatecentral','configure_native'),services)
@@ -155,6 +160,7 @@ class EntryLifecycle(unittest.IsolatedAsyncioTestCase):
                     self.assertTrue(await climatecentral.async_setup_entry(hass,entry))
                     self.assertEqual(len(static),1)
                     self.assertEqual(resources.updates,1)
+                    self.assertEqual(entry.runtime_data.prices.active_month,current_month)
                     self.assertEqual(entry.runtime_data.data["migration"][1]["card_resource"]["status"],"current")
                     self.assertIsNotNone(entry.runtime_data.data["native"][1]["periods"])
                     self.assertIn(('climatecentral','stage_migration'),services)

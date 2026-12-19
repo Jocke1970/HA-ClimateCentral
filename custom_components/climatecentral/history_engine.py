@@ -167,7 +167,7 @@ def heat_w(row):
     return h if w is not None and w>=0 and h is not None and h>=0 else None
 
 
-def calculate(directory, anchor, view, zone, now=None):
+def calculate(directory, anchor, view, zone, now=None, before=None):
     start,end = bounds(anchor, view)
     now = now or dt.datetime.now(zone)
     limit = now.timestamp()
@@ -196,10 +196,11 @@ def calculate(directory, anchor, view, zone, now=None):
         if field_valid and (not a.get('hose_mode') or not b.get('hose_mode') or not a.get('fault_state') or not b.get('fault_state')):
             diagnostics['field_intervals_assumed_metadata']+=1
         cursor=ta
-        while cursor<tb:
+        interval_end=min(tb,before) if before is not None else tb
+        while cursor<interval_end:
             local=dt.datetime.fromtimestamp(cursor,zone)
             midnight=dt.datetime.combine(local.date()+dt.timedelta(days=1),dt.time(),zone).timestamp()
-            stop=min(tb,midnight); duration=stop-cursor; key=local.date().isoformat()
+            stop=min(interval_end,midnight); duration=stop-cursor; key=local.date().isoformat()
             if key in days:
                 d=days[key]
                 # Trapezoidal integration, including exact fractional intervals at midnight.

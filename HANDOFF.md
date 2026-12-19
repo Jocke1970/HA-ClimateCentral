@@ -25,3 +25,16 @@ configured. Verify zero/negative and unavailable prices, gross/net COP and EER,
 LPG comparison, month rollover and provenance. The monthly archive is the last
 observed estimate, not final invoicing. Legacy YAML and historical displays retain
 their older price basis until migration.
+
+### DEV13 (development only)
+Python interval matching uses quarter boundaries for newly recorded
+provenance and preserves DEV12 hour-policy replay. Month archive freezes
+closed months, including rollover without new-month price. Linked history
+options require both generation and explicit offset-aware cutover; staged
+legacy files verified by SHA-256, native/legacy display disjoint time windows
+and never combine incompatible monetary price bases. Never disable YAML
+writers or scheduler automatically. Current week/month linked report provides
+daily and period totals; legacy calendar navigation is still retained.
+Test unknown/negative/zero price, price model mismatch, tariff window/DST,
+restart, month rollover, overlapping data and generation tampering.
+Real HA verification and explicit beta approval remain required.

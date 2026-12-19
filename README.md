@@ -87,3 +87,38 @@ Closed months are never repriced with today's price. This does not migrate or
 reprice legacy YAML/CSV totals. EnergyInsights whole-home cost/forecast and
 monthly net price are not used in device expenses. Real HA verification remains
 necessary before beta.
+
+### DEV13 – price intervals and verified history link
+
+New price observations use a quarter-hour policy: equal gross price, source,
+contract, tariff versions and transfer rate on both ends, with timestamps in
+the same local quarter (including DST offset). Boundary or changed-price
+intervals are not guessed; energy remains observed but unpriced. DEV12 raw
+records retain their original hour policy. The matched cost and coverage are
+separate from the monthly-rate estimate; no double counting or retroactive
+repricing. EnergyInsights' explicit price model, when present, determines the
+effective contract, with a mismatch warning if configuration differs.
+
+The month archive now persists the active month even if its price is missing,
+so clock rollback or late data cannot reopen a closed month. It retains the
+last paired price/energy estimate, the most recent observed price separately
+and matched native costs separately. These are not invoice settlements.
+
+Optional history linking: stage a verified, quiescent legacy snapshot
+(`climatecentral.stage_migration` with `confirm: true`), then enter its
+64-character generation hash and an explicit ISO timestamp with offset as
+the history cutover in integration options. Choose the cutover where native
+recording is sufficiently verified, not an arbitrary time. The economics
+sensor's `history` attribute provides current week/month day and total reports
+from staged CSV before the cutover and native observations from the cutover
+onward. Both sides are clipped by Python, including intervals straddling the
+cutover. The staged file checksums and entity identity are verified, and the
+original live files, archived calculation snapshots, and native JSONL are
+untouched. No combined monetary total is asserted across incompatible price
+bases. Legacy and native comparison scenarios remain separate. Remove both
+options to disable the linked view.
+
+This is a non-destructive preview path, not authorization to delete legacy
+packages or stop their writers. The older calendar and controls remain
+available; retiring legacy writers and historical calendar navigation requires
+real HA validation and a separate, verified cutover. No beta release authorized.
