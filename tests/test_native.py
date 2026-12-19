@@ -70,6 +70,24 @@ class NativeTests(unittest.TestCase):
             self.assertEqual(r["total"]["cool"]["gross_total"]["ratio"],None)
             self.assertEqual(old,{x.name:x.read_bytes() for x in p.iterdir()})
 
+    def test_dev12_matched_gross_price_separate_from_legacy(self):
+        with tempfile.TemporaryDirectory() as td:
+            p=Path(td)
+            for i in range(4):
+                now=NOW+dt.timedelta(minutes=i)
+                r=record(now,i+1)
+                r["sample"]["price_sek_kwh"]=2
+                if i>=2:
+                    r["sample"]["price"]=dict(value=-1,source="sensor.energy_insights_current_gross_price",contract="spot",basis="variable_gross")
+                    r["sample"]["price_sek_kwh"]=-1
+                append(p,r,now.astimezone(ZONE))
+            total=aggregate(p,ENTITY,NOW.date(),"month",ZONE,NOW+dt.timedelta(minutes=4))["total"]
+            self.assertEqual(total["priced_meter_seconds"],60)
+            self.assertAlmostEqual(total["meter_cost_sek"],-800/60000)
+            self.assertEqual(total["economy"]["gross_sensible"]["direct_seconds"],60)
+            self.assertEqual(total["economy_gross"]["gross_sensible"]["direct_seconds"],60)
+            self.assertAlmostEqual(total["heat"]["gross_sensible"]["cost_per_thermal_kwh"],-800/2278)
+
     def test_midnight_and_changed_connection_epoch(self):
         with tempfile.TemporaryDirectory() as td:
             p=Path(td); midnight=dt.datetime(2026,12,18,tzinfo=ZONE)

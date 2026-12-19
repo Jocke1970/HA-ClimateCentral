@@ -9,6 +9,7 @@ from .history_engine import bounds, read_profile, profile_applies
 from .migration import _safe_existing
 from .performance_engine import bounded, calculate, number, pair_ready
 from . import native_economy as economy
+from .pricing import price_for_interval
 from .native_diagnostics import Diagnostics, contiguous, known_pair, fan_running
 
 TEMP_KEYS = ("inlet", "outlet", "room", "outdoor")
@@ -142,7 +143,7 @@ def reading(states, entity, kind, now, max_age):
     return bounded(v, 0, 100) if unit == "%" else None
 
 
-def observe(states, target, fault_entity, settings, now, connection, temperature_unit=None):
+def observe(states, target, fault_entity, settings, now, connection, temperature_unit=None, price=None):
     """Raw current inputs and model config, no legacy telemetry sensor required."""
     climate = states.get(target)
     connected = classify(getattr(climate, "state", None)) == "connected"
@@ -165,7 +166,10 @@ def observe(states, target, fault_entity, settings, now, connection, temperature
     internal=number(attrs.get("current_temperature"))
     unit=attrs.get("temperature_unit") or temperature_unit
     sample["internal"]=bounded((internal-32)*5/9 if unit=="°F" and internal is not None else internal if unit=="°C" else None,-40,60)
-    sample["price_sek_kwh"]=reading(states,sources.get("electricity_price"),"price",now,7200)
+    sample["price_sek_kwh"]=reading(states,sources.get("electricity_price"),"price",now,7200) if price is None else price["value"]
+    if price is not None:
+        sample["price_sek_kwh"]=price["value"]
+        sample["price"]=dict(price)
     # A configured manual gas helper is a persistent price, not live telemetry.
     gas_source=sources.get("gas_price")
     if gas_source and gas_source.startswith("input_number."):
@@ -202,9 +206,11 @@ def append(directory, record, stamp):
 
 def bucket():
     return {"observed_seconds": 0.0, "meter_seconds": 0.0, "estimated_active_seconds": 0.0, "electricity_kwh": 0.0,
-            "heat": {b: {"seconds": 0.0, "thermal_kwh": 0.0, "electricity_kwh": 0.0} for b in BASES[:2]},
-            "cool": {b: {"seconds": 0.0, "thermal_kwh": 0.0, "electricity_kwh": 0.0} for b in BASES},
+            "priced_meter_seconds":0.0,"priced_meter_kwh":0.0,"meter_cost_sek":0.0,
+            "heat": {b: {"seconds": 0.0, "thermal_kwh": 0.0, "electricity_kwh": 0.0, "priced_seconds":0.0,"priced_thermal_kwh":0.0,"cost_sek":0.0} for b in BASES[:2]},
+            "cool": {b: {"seconds": 0.0, "thermal_kwh": 0.0, "electricity_kwh": 0.0, "priced_seconds":0.0,"priced_thermal_kwh":0.0,"cost_sek":0.0} for b in BASES},
             "economy":{b:economy.bucket() for b in BASES[:2]},
+            "economy_gross":{b:economy.bucket() for b in BASES[:2]},
             "cycles":{"starts":0,"completed":0,"seconds":0.0,"shortest":None,"longest":None},
             "defrost":{"reported":0,"suspected":0,"seconds":0.0,"electricity_kwh":0.0,"energy_coverage_events":0},
             "fan_seconds":0.0, "fan_observed_seconds":0.0}
@@ -213,8 +219,11 @@ def bucket():
 def _summarize(row):
     for mode in ("heat","cool"):
         for basin in row[mode].values():
+            basin["cost_per_thermal_kwh"]=basin["cost_sek"]/basin["priced_thermal_kwh"] if basin["priced_thermal_kwh"]>0 else None
+            if not basin["priced_seconds"]: basin["cost_sek"]=None
             basin["ratio"] = basin["thermal_kwh"]/basin["electricity_kwh"] if basin["electricity_kwh"]>0 else None
-    for comparison in row["economy"].values(): economy.summarize(comparison)
+    if not row["priced_meter_seconds"]: row["meter_cost_sek"]=None
+    for comparison in (*row["economy"].values(), *row["economy_gross"].values()): economy.summarize(comparison)
     return row
 
 
@@ -316,11 +325,16 @@ def aggregate(directory, target, anchor, view, zone, now):
             eligible=(mode in ("heat","cool") and mode==sb.get("mode") and ap["reason"]==bp["reason"]=="ready"
                       and sa.get("connection_epoch") is not None and sa["connection_epoch"]==sb.get("connection_epoch")
                       and sa.get("fan")==sb.get("fan") and sa.get("model")==sb.get("model") and identity(a)==identity(b))
+            gross_price=price_for_interval(sa,sb,ta,tb,zone)
             for row in (days[day.isoformat()],total):
                 row["observed_seconds"]+=seconds
                 if wa is not None and wb is not None:
                     row["meter_seconds"]+=seconds
                     row["electricity_kwh"]+=integrate(wa,wb)
+                    if gross_price is not None:
+                        row["priced_meter_seconds"]+=seconds
+                        row["priced_meter_kwh"]+=integrate(wa,wb)
+                        row["meter_cost_sek"]+=integrate(wa,wb)*gross_price
                     if wa>=number(a["activity_threshold"]) and wb>=number(b["activity_threshold"]) and number(a["activity_threshold"])==number(b["activity_threshold"]):
                         row["estimated_active_seconds"]+=seconds
                 if known_pair(a,b) and fan_running(a) is not None and fan_running(b) is not None:
@@ -333,8 +347,15 @@ def aggregate(directory, target, anchor, view, zone, now):
                         values["seconds"]+=seconds
                         values["thermal_kwh"]+=integrate(x,y)
                         values["electricity_kwh"]+=integrate(ap["watts"],bp["watts"])
+                        if gross_price is not None:
+                            values["priced_seconds"]+=seconds
+                            values["priced_thermal_kwh"]+=integrate(x,y)
+                            values["cost_sek"]+=integrate(ap["watts"],bp["watts"])*gross_price
                         if mode=="heat":
-                            economy.add(row["economy"][basis],seconds,integrate(x,y),integrate(ap["watts"],bp["watts"]),sa,a["config"])
+                            if "price" not in sa and "price" not in sb:
+                                economy.add(row["economy"][basis],seconds,integrate(x,y),integrate(ap["watts"],bp["watts"]),sa,a["config"])
+                            elif gross_price is not None:
+                                economy.add(row["economy_gross"][basis],seconds,integrate(x,y),integrate(ap["watts"],bp["watts"]),dict(sa,price_sek_kwh=gross_price),a["config"])
             cursor=stop
     return {"start":start.isoformat(),"end":end.isoformat(),"view":view,"basis":"native_observed_only",
             "days":{day:_summarize(row) for day,row in days.items()},"total":_summarize(total),

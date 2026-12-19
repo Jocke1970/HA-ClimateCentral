@@ -63,3 +63,27 @@ node --check www/lyfco_12k_duo/climatecentral-card.js
 The unified integration has a config flow and a separate native recorder. Finish moving remaining package-dependent features and installation-specific mappings into the unified integration. Implement idempotent migration of existing scheduler rules, timer deadlines, field profiles, telemetry and archives, retaining original data and providing rollback. Register the bundled Lovelace resource without duplicates; test coexistence and removal of legacy components explicitly. Keep both Swedish and English text consistent. A mock browser test does not replace validation in a real Home Assistant installation.
 
 Until that work is complete, the repository is the source of truth for development, not an automatic HACS installer.
+
+### DEV12 – EnergyInsights electricity prices
+
+Integration options select the current and monthly **variable gross** price sensors
+(defaults: EnergyInsights `sensor.energy_insights_current_gross_price` and
+`sensor.energy_insights_monthly_gross_price`). Select a manual or alternative
+gross price fallback explicitly; no fallback is selected by default. Zero and
+negative prices are valid. No tax, VAT, transfer charge or billing share is added
+again. Configure the reference heater wattage and spot/monthly tariff in options.
+The separate `sensor.climatecentral_economics_preview` exposes Python results:
+instantaneous metered SEK/h, gross/net COP/EER unit costs, LPG and resistive
+reference costs, monthly measured energy × monthly variable gross price, source
+and calculation time. The card presents these without applying a multiplier.
+
+Native samples carry the observed price and source. Interval costs are matched
+only with consecutive valid observations in the same tariff hour, with unchanged
+price and source; gaps and boundaries are omitted rather than backfilled.
+Matched coverage is exposed alongside costs. Older observations retain their
+legacy price basis and separate economy totals. The monthly price archive stores
+the last observed estimate per month, not an official invoice/settlement.
+Closed months are never repriced with today's price. This does not migrate or
+reprice legacy YAML/CSV totals. EnergyInsights whole-home cost/forecast and
+monthly net price are not used in device expenses. Real HA verification remains
+necessary before beta.

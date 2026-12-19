@@ -43,3 +43,10 @@ debiteringsandel or fees again. Fixed/demand charges excluded.
 - Tests: correct source and fallback, missing/zero/negative, units, gross vs net,
   inactive/defrost, cooling humidity, gas cost, monthly boundaries and price
   revision, restart, matched intervals, no double markup; JS rendering only.
+
+DEV12 implementation: configurable primary/optional fallback price sources,
+Python live economics, native matched gross price intervals and independent
+monthly estimates archive. Remaining: real HA testing, verify source timing and
+coverage (including quarter-hour tariff transitions), closed-month settlement
+reconciliation if authoritative historical prices become available, and eventual
+retirement of legacy YAML/CSV price paths through verified migration.

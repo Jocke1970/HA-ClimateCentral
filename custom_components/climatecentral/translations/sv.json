@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "ClimateCentral",
-        "description": "Välj klimatenhet och felsensor. DEV11 startar i förhandsvisningsläge. Schemaläggaren kräver uttrycklig verifierad aktivering. Aktivera äldre historik endast för den befintliga Lyfco-installationen. Det medföljande kortet registreras automatiskt i lagringsläge.",
+        "description": "Välj klimatenhet och felsensor. DEV12 startar i förhandsvisningsläge. Schemaläggaren kräver uttrycklig verifierad aktivering. Aktivera äldre historik endast för den befintliga Lyfco-installationen. Det medföljande kortet registreras automatiskt i lagringsläge.",
         "data": {
           "entity": "Klimatenhet",
           "fault_entity": "Felsensor",
@@ -121,6 +121,40 @@
       },
       "eer_total_net": {
         "name": "ClimateCentral EER netto (total)"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Elpriser",
+        "data": {
+          "current_price_entity": "Aktuellt rörligt bruttopris",
+          "monthly_price_entity": "Månadens rörliga bruttopris",
+          "fallback_mode": "Reservkälla",
+          "fallback_price_entity": "Alternativ bruttoprissensor",
+          "manual_gross_price": "Manuellt bruttopris (SEK/kWh)",
+          "price_contract": "Elprisavtal",
+          "reference_watts": "Referenselement (W)"
+        }
+      }
+    },
+    "error": {
+      "invalid_price": "Kontrollera prisinställningarna."
+    }
+  },
+  "selector": {
+    "fallback_mode": {
+      "options": {
+        "none": "Ingen",
+        "manual": "Manuellt",
+        "sensor": "Sensor"
+      }
+    },
+    "price_contract": {
+      "options": {
+        "spot": "Spotpris",
+        "monthly": "Månadspris"
       }
     }
   }

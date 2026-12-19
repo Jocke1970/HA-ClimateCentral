@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "ClimateCentral",
-        "description": "Select your climate device and fault sensor. DEV11 starts in preview mode. Scheduler commands require explicit verified activation. Opt in to legacy history only for the existing Lyfco installation. The bundled card is registered automatically in storage mode.",
+        "description": "Select your climate device and fault sensor. DEV12 starts in preview mode. Scheduler commands require explicit verified activation. Opt in to legacy history only for the existing Lyfco installation. The bundled card is registered automatically in storage mode.",
         "data": {
           "entity": "Climate device",
           "fault_entity": "Fault sensor",
@@ -121,6 +121,40 @@
       },
       "eer_total_net": {
         "name": "ClimateCentral Net total EER"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Electricity prices",
+        "data": {
+          "current_price_entity": "Current variable gross price",
+          "monthly_price_entity": "Monthly variable gross price",
+          "fallback_mode": "Fallback source",
+          "fallback_price_entity": "Alternative gross price sensor",
+          "manual_gross_price": "Manual gross price (SEK/kWh)",
+          "price_contract": "Electricity tariff",
+          "reference_watts": "Reference heater (W)"
+        }
+      }
+    },
+    "error": {
+      "invalid_price": "Check price settings."
+    }
+  },
+  "selector": {
+    "fallback_mode": {
+      "options": {
+        "none": "None",
+        "manual": "Manual",
+        "sensor": "Sensor"
+      }
+    },
+    "price_contract": {
+      "options": {
+        "spot": "Spot price",
+        "monthly": "Monthly price"
       }
     }
   }

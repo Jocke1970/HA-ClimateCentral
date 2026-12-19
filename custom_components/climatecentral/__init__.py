@@ -26,6 +26,7 @@ async def async_setup_entry(hass, entry):
     except (OSError, ValueError):
         coordinator.staged = {"status": "invalid_stage", "control_enabled": False}
     await coordinator.native.load()
+    await coordinator.prices.load()
     await coordinator.connection.load()
     try:
         await coordinator.async_config_entry_first_refresh()

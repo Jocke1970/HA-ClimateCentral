@@ -106,6 +106,8 @@ class EntryLifecycle(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(data['performance'][0],'communication_unavailable')
                     self.assertEqual(data['performance'][1]['raw_logging'],'disabled')
                     self.assertEqual(data['native'][0],'disabled')
+                    self.assertEqual(data['economics'][0],'no_price')
+                    self.assertIsNone(data['economics'][1]['data']['lyfco_sek_h'])
                     self.assertIn('legacy_scheduler_active',data['scheduler'][1]['handover']['blockers'])
                     self.assertIn(('climatecentral','reset_native_filter'),services)
                     self.assertIn(('climatecentral','configure_native'),services)

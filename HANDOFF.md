@@ -14,3 +14,14 @@ charges and don't apply current prices to past months.
 Keep separate numeric COP/EER sensors from dev8 and the dev10 bundled card
 resource registration. HACS release is gated by independent release approval
 and real HA testing. Continue the existing dev → CI → beta → main workflow.
+
+### DEV12 (development only)
+EnergyInsights variable gross price defaults, explicit fallback and contract
+options; economics preview sensor/card; separate native matched gross price
+history and durable monthly estimates. Legacy prices and recorded data are
+unchanged. No release/tag/beta promotion. Test on HA with native telemetry
+enabled, current/monthly price sensors present, and measured monthly energy
+configured. Verify zero/negative and unavailable prices, gross/net COP and EER,
+LPG comparison, month rollover and provenance. The monthly archive is the last
+observed estimate, not final invoicing. Legacy YAML and historical displays retain
+their older price basis until migration.

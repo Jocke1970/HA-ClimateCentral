@@ -11,6 +11,10 @@ from .preview import performance_preview, scheduler_preview, operation_preview
 from .connection_monitor import ConnectionMonitor
 from .native_monitor import NativeMonitor
 from .handover import preflight
+from .pricing import select_prices, live_costs
+from .price_archive import PriceArchive
+from .native import reading
+from .performance_engine import bounded
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -46,6 +50,8 @@ class PreviewCoordinator(DataUpdateCoordinator):
     def __init__(self, hass, entry):
         super().__init__(hass, _LOGGER, config_entry=entry, name=DOMAIN, update_interval=dt.timedelta(seconds=60))
         self.cfg = dict(entry.data)
+        self.entry = entry
+        self.prices = PriceArchive(hass, entry)
         self._calendar = None
         self._cooling = None
         self._calendar_status = "not_selected"
@@ -76,6 +82,11 @@ class PreviewCoordinator(DataUpdateCoordinator):
         if "native" in data:
             status, details = data["native"]
             data["native"] = (status, dict(details, data=None, sample=None, diagnostics=None))
+        if "economics" in data:
+            state, attrs = data["economics"]
+            costs = attrs["data"]
+            data["economics"] = (state, dict(attrs, data=dict(costs, mode=None,
+                thermal_sek_kwh={k:None for k in costs["thermal_sek_kwh"]})))
         self.async_set_updated_data(data)
 
     async def _async_update_data(self):
@@ -88,7 +99,30 @@ class PreviewCoordinator(DataUpdateCoordinator):
             self._calendar_status, self._calendar, self._cooling = status, report, cooling
             self._calendar_stamp = (month, now) if status in ("ready", "no_data") else None
         connection = await self.connection.sample()
-        native = await self.native.sample(dt.datetime.now(dt.timezone.utc), zone, connection, self.connection.running)
+        price_cfg, current_price, monthly_price = select_prices(self.hass.states, getattr(self.entry,"options",{}), now.astimezone(zone))
+        native = await self.native.sample(dt.datetime.now(dt.timezone.utc), zone, connection, self.connection.running, price=current_price)
+        operation_cfg=dict(self.cfg)
+        settings=native[1].get("settings") or {}
+        if native[1].get("enabled") and settings.get("sources",{}).get("power"):
+            operation_cfg["power_entity"]=settings["sources"]["power"]
+            operation_cfg["compressor_threshold"]=settings.get("heat_threshold",300)
+            if getattr(self.hass.states.get(self.cfg["entity"]),"state",None)=="cool":
+                operation_cfg["compressor_threshold"]=settings.get("cool_threshold",300)
+        operation=operation_preview(self.hass.states,operation_cfg,now)
+        gas_settings=settings.get("economy",{})
+        gas_source=settings.get("sources",{}).get("gas_price")
+        gas_price=gas_settings.get("gas_price_sek_kg")
+        if not gas_source and self.cfg.get("legacy_history"):
+            gas_source="input_number.wecamp_gasolpris"
+        if gas_source and gas_source.startswith("input_number."):
+            st=self.hass.states.get(gas_source)
+            unit=str(st.attributes.get("unit_of_measurement") or "").lower().replace(" ","") if st else None
+            gas_price=bounded(st.state,0,10000) if st and unit in ("","sek/kg","kr/kg") else None
+        elif gas_source:
+            gas_price=reading(self.hass.states,gas_source,"gas",now,86400)
+        costs=live_costs(price_cfg,current_price,monthly_price,operation[1],native[1].get("data"),gas_price,gas_settings,now.astimezone(zone))
+        archive=await self.prices.update(costs)
+        economics=("ready" if current_price["value"] is not None else "no_price", {"target":self.cfg["entity"],"data":costs,"archive":archive})
         perf_status, perf = performance_preview(self.hass.states, self.cfg, snapshot["profile"], now, connection.get("connected_since"))
         if connection["status"] != "connected" and self.cfg.get("legacy_history"):
             perf_status, perf = "communication_unavailable", None
@@ -102,7 +136,8 @@ class PreviewCoordinator(DataUpdateCoordinator):
         migration.update(version=VERSION, target=self.cfg["entity"], read_only=True, legacy_active=legacy,
                          card_url=CARD_URL, card_resource=self.card_resource, staged=self.staged, control_enabled=False, timer_present=scheduler["timer"] is not None,
                          rule_count=len(scheduler["rules"]), milestone_count=len(snapshot["milestones"]))
-        return {"operation": operation_preview(self.hass.states, self.cfg, now),
+        return {"operation": operation,
+                "economics": economics,
                 "migration": ("attention" if invalid else "preview", migration),
                 "native": native,
                 "scheduler": (snapshot["scheduler_status"], scheduler),
