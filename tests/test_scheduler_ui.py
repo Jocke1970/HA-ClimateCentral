@@ -21,5 +21,11 @@ with sync_playwright() as p:
     for w in [499,320,280]:
         page.evaluate('(w)=>document.querySelector("#wrap").style.width=w+"px"',w)
         assert timer.bounding_box()['y']==schedule.bounding_box()['y'];assert card.evaluate('(el)=>{const a=el.shadowRoot.querySelector(".scheduler-grid");return a.scrollWidth<=a.clientWidth+1}')
+    page.evaluate("()=>{h.states['sensor.climatecentral_scheduler_preview']={state:'valid',attributes:{native:{...h.states['sensor.climatecentral_lyfco_scheduler'].attributes,owner:'native',generation:'test',legacy_active:false}}};document.querySelector('climatecentral-card').hass={...h};}")
+    timer.click()
+    card.locator('[data-scheduler-field=hours]').fill('1')
+    card.locator('[data-scheduler-field=minutes]').fill('0')
+    card.locator('[data-action=sched-timer-save]').click()
+    assert page.evaluate('calls[2]')==['climatecentral','set_timer',{'mode':'off','minutes':60}]
     print('PASS: Chromium timer/schema two columns, exclusive panels, timer and rule service payloads, draft survival, 280–499 px')
     browser.close()

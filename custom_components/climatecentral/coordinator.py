@@ -51,9 +51,19 @@ class PreviewCoordinator(DataUpdateCoordinator):
         self._calendar_status = "not_selected"
         self._calendar_stamp = None
         self.staged = None
+        self.scheduler = None
         self.card_resource = {"status": "pending"}
         self.connection = ConnectionMonitor(hass, entry, self.connection_changed)
         self.native = NativeMonitor(hass, entry)
+
+    def scheduler_changed(self, report):
+        if self.data is None:
+            return
+        data=dict(self.data)
+        state, attrs=data["scheduler"]
+        attrs=dict(attrs, native=report)
+        data["scheduler"]=(state,attrs)
+        self.async_set_updated_data(data)
 
     def connection_changed(self, report):
         if self.data is None:
@@ -85,6 +95,8 @@ class PreviewCoordinator(DataUpdateCoordinator):
         scheduler = scheduler_preview(snapshot, self.cfg["entity"], now.timestamp(), zone)
         legacy = legacy_active(self.hass)
         scheduler["handover"] = preflight(snapshot,self.staged,legacy,now.timestamp(),zone)
+        if self.scheduler:
+            scheduler["native"]=self.scheduler.report()
         invalid = any(snapshot[key] == "invalid" for key in ("scheduler_status", "milestones_status", "profile_status"))
         migration = {key: snapshot[key] for key in ("scheduler_status", "milestones_status", "profile_status", "telemetry_files", "archive_files")}
         migration.update(version=VERSION, target=self.cfg["entity"], read_only=True, legacy_active=legacy,

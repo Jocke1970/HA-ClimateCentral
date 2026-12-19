@@ -3,13 +3,14 @@
     "step": {
       "user": {
         "title": "ClimateCentral",
-        "description": "Välj klimatenhet och felsensor. DEV10 är skrivskyddad gentemot maskinen. Aktivera äldre historik endast för den befintliga Lyfco-installationen. Inga maskinkommandon utförs. Det medföljande kortet registreras automatiskt i lagringsläge.",
+        "description": "Välj klimatenhet och felsensor. DEV11 startar i förhandsvisningsläge. Schemaläggaren kräver uttrycklig verifierad aktivering. Aktivera äldre historik endast för den befintliga Lyfco-installationen. Det medföljande kortet registreras automatiskt i lagringsläge.",
         "data": {
           "entity": "Klimatenhet",
           "fault_entity": "Felsensor",
           "telemetry_entity": "Äldre telemetrisensor (valfri)",
           "defrost_entity": "Äldre avfrostningssensor (valfri)",
           "legacy_history": "Läs befintlig Lyfco-historik och hjälpare",
+          "main_power_entity": "Huvudströmbrytare (valfri)",
           "power_entity": "Extern effektsensor (valfri)",
           "energy_daily_entity": "Energi idag (valfri)",
           "energy_monthly_entity": "Energi månad (valfri)",
@@ -73,6 +74,32 @@
           "description": "Nollställ endast den separata filterräknaren."
         }
       }
+    },
+    "activate_scheduler": {
+      "name": "Aktivera migrerad schemaläggare",
+      "description": "Kräver att äldre schemaläggare är avstängd och HA omstartad. Första aktivering kräver verifierad generation."
+    },
+    "deactivate_scheduler": {
+      "name": "Pausa schemaläggaren",
+      "description": "Stoppar schemaläggning utan maskinkommando."
+    },
+    "set_timer": {
+      "name": "Ställ timer"
+    },
+    "cancel_timer": {
+      "name": "Avbryt timer"
+    },
+    "save_rule": {
+      "name": "Spara schemaregel"
+    },
+    "delete_rule": {
+      "name": "Ta bort schemaregel"
+    },
+    "enable_rule": {
+      "name": "Aktivera eller pausa regel"
+    },
+    "set_schedule_enabled": {
+      "name": "Aktivera eller pausa schema"
     }
   },
   "entity": {

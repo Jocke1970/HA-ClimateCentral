@@ -1,12 +1,12 @@
-"""Read-only scheduler handover preflight. Never arm a timer or call a service."""
+"""Read-only scheduler handover preflight; activation is a separate admin action."""
 from .schedule_engine import next_rule
 
 def preflight(snapshot, staged, legacy_domains, now, zone):
     data=snapshot.get("scheduler")
-    result={"control_enabled":False,"activation_supported":False,
+    result={"control_enabled":False,"activation_supported":True,
             "legacy_scheduler_active":"climatecentral_scheduler" in legacy_domains,
             "staged_generation":(staged or {}).get("generation"),"timer":None,
-            "next_future_rule":None,"rules":0,"consumed_markers":0,"blockers":["activation_not_implemented"]}
+            "next_future_rule":None,"rules":0,"consumed_markers":0,"blockers":[]}
     if result["legacy_scheduler_active"]:
         result["blockers"].append("legacy_scheduler_active")
     if not result["staged_generation"]:

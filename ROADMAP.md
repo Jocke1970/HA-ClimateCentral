@@ -1,0 +1,45 @@
+# ClimateCentral roadmap
+
+- dev8: numeric COP/EER and live header.
+- dev9: single-domain HACS packaging.
+- dev10: versioned Lovelace resource management.
+- dev11: explicit scheduler migration, exclusive writer, local timer and schedule.
+- dev12: EnergyInsights price integration and Python economics (below).
+- Next: final legacy-history linking and migration verification, release checks, beta on separate approval, real HA validation, then main.
+
+## EnergyInsights economics (requested 2026-12-19)
+
+Primary default: sensor.energy_insights_current_gross_price (SEK/kWh).
+Monthly estimate: sensor.energy_insights_monthly_gross_price (SEK/kWh).
+Optional informational sensors: sensor.energy_insights_monthly_net_price,
+sensor.energy_insights_monthly_cost, sensor.energy_insights_monthly_forecast.
+The last two represent the wider EnergyInsights bill, not ClimateCentral device
+energy; do not add them to device drift costs. Never multiply gross by VAT,
+debiteringsandel or fees again. Fixed/demand charges excluded.
+
+- Entity selectors for primary, monthly and explicitly selected alternative
+  gross price; manual gross fallback only when explicitly selected. Unknown,
+  unavailable, stale and incorrect units are missing; zero and negative valid.
+- Python calculates SEK/h = measured W / 1000 * price, direct resistance
+  SEK/h using configured reference watts, direct SEK/kWh = gross price.
+- Gross/net heat COP and sensible/total cooling EER (W/W) remain separate.
+  Unit thermal costs require strictly positive ratio. Gas fuel and blower
+  economics use exactly the same price basis; preserve existing gas assumptions.
+- Report source, timestamp, price type, estimate/actual basis and unmatched
+  coverage. Monthly estimate uses device measured monthly kWh * current month's
+  monthly gross price. Store per-month final prices separately, never
+  recompute completed months using today's price. For spot contracts prioritize
+  matched interval cost; historical thermal cost is matched cost / matched
+  thermal energy. Leave historical records and previously used prices intact.
+- Move current cost calculations out of JS. Native minute records already store
+  price_sek_kwh and native_economy.py matches active heat intervals. Extend the
+  same pipeline for actual consumed energy and cooling without duplicate charges.
+- Inventory: the existing legacy YAML packages still calculate prices and costs;
+  card _costData computes multiplier/addon, COP and gas costs in JS, and
+  _costSection/_analyticsSummary consume them. Native observe() reads one
+  optional electricity_price, import_settings() defaults to Nordpool, and
+  native_economy uses recorded raw prices. Legacy comparison/net/history paths
+  must preserve snapshots and be separately identified; don't overwrite history.
+- Tests: correct source and fallback, missing/zero/negative, units, gross vs net,
+  inactive/defrost, cooling humidity, gas cost, monthly boundaries and price
+  revision, restart, matched intervals, no double markup; JS rendering only.

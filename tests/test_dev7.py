@@ -113,7 +113,7 @@ class HandoverTests(unittest.TestCase):
         source={"scheduler_status":"valid","scheduler":{"timer":{"id":"a","at":NOW.timestamp()-1},"rules":[],"schedule_enabled":True}}
         report=preflight(source,{"generation":"example"},["climatecentral_scheduler"],NOW.timestamp(),ZONE)
         self.assertFalse(report["control_enabled"])
-        self.assertFalse(report["activation_supported"])
+        self.assertTrue(report["activation_supported"])
         self.assertEqual(report["timer"]["status"],"expired_do_not_replay")
         self.assertIn("legacy_scheduler_active",report["blockers"])
         self.assertIn("final_quiescent_verification_required",report["blockers"])

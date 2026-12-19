@@ -32,6 +32,7 @@ class ClimateCentralConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             vol.Optional("telemetry_entity"): entity("sensor"),
             vol.Optional("defrost_entity"): entity("sensor"),
             vol.Optional("legacy_history", default=False): bool,
+            vol.Optional("main_power_entity"): entity("switch"),
             vol.Optional("power_entity"): entity("sensor"),
             vol.Optional("energy_daily_entity"): entity("sensor"),
             vol.Optional("energy_monthly_entity"): entity("sensor"),

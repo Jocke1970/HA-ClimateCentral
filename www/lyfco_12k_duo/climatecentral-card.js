@@ -1,4 +1,4 @@
-/* ClimateCentral Card — 2026.12.0b14-dev10 | Standalone Home Assistant Lovelace card */
+/* ClimateCentral Card — 2026.12.0b14-dev11 | Standalone Home Assistant Lovelace card */
 (() => {
   'use strict';
   const TAG = 'climatecentral-card';
@@ -522,7 +522,7 @@
       if(c.maintenance?.enabled===true){const d=this._diagnosticData(c.maintenance.statistics_entity);if(d?.status==='due'||d?.status==='warning')items.push(d.status==='due'?t('Rengör filter','Clean filter'):t('Filter: snart dags','Filter: due soon'));}
       return items.join(' · ');
     }
-    _schedulerState(){const c=this._config, cfg=c?.scheduler||{};if(cfg.enabled===false||(!cfg.enabled&&!cfg.status_entity&&c?.entity!=='climate.lyfco_12k_duo'))return null;const s=this._s(cfg.status_entity||'sensor.climatecentral_lyfco_scheduler');return valid(s)&&s.attributes?.target===c.entity?s.attributes:null;}
+    _schedulerState(){const c=this._config, cfg=c?.scheduler||{};if(cfg.enabled===false||(!cfg.enabled&&!cfg.status_entity&&c?.entity!=='climate.lyfco_12k_duo'))return null;const native=this._s(cfg.native_status_entity||'sensor.climatecentral_scheduler_preview'),n=native?.attributes?.native;if(valid(native)&&n?.target===c.entity&&n.generation&&!n.legacy_active)return n;const s=this._s(cfg.status_entity||'sensor.climatecentral_lyfco_scheduler');return valid(s)&&s.attributes?.target===c.entity?s.attributes:null;}
     _schedulerTime(ts,zone){try{return new Intl.DateTimeFormat(this._sv()?'sv-SE':'en-GB',{weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:zone}).format(new Date(ts*1000));}catch{return '—';}}
     _schedulerMode(mode){const m=modes[mode];return m?this._t(m[1],m[2]):mode||'—';}
     _schedulerDescription(cmd={}){return [this._schedulerMode(cmd.mode),cmd.temperature==null?'':`${this._fmt(cmd.temperature)} °C`,cmd.fan?this._t(fans[cmd.fan]?.[1]||cmd.fan,fans[cmd.fan]?.[2]||cmd.fan):'',cmd.preset?this._t(presets[cmd.preset]?.[1]||cmd.preset,presets[cmd.preset]?.[2]||cmd.preset):''].filter(Boolean).join(' · ');}
@@ -546,7 +546,7 @@
       else if(act==='sched-timer-cancel')service='cancel_timer';else if(act==='sched-enable-all'){service='set_schedule_enabled';data={enabled:v==='true'};}
       else if(act==='sched-rule-toggle'&&rule){service='enable_rule';data={id:v,enabled:!rule.enabled};}else if(act==='sched-rule-delete'&&rule){if(!window.confirm(t('Ta bort schemaposten?','Delete schedule rule?')))return;service='delete_rule';data={id:v};}
       else if(act==='sched-rule-save'){const d=this._scheduleDraft;if(!d||!d.days.length||!/^([01]\d|2[0-3]):[0-5]\d$/.test(d.time))throw Error(t('Ange klockslag och minst en veckodag.','Enter a time and at least one weekday.'));service='save_rule';data={mode:d.mode,time:d.time,days:d.days,enabled:d.enabled};if(d.id)data.id=d.id;if(d.mode!=='off'){if(['heat','cool','auto'].includes(d.mode)&&d.temperature!==''&&d.temperature!=null)data.temperature=Number(d.temperature);if(d.fan)data.fan=d.fan;if(d.preset)data.preset=d.preset;}}
-      else return;this._schedulerNotice='';this._schedulerBusy=true;this._render();await this._hass.callService('climatecentral_scheduler',service,data);if(service==='save_rule')this._scheduleDraft=null;
+      else return;this._schedulerNotice='';this._schedulerBusy=true;this._render();await this._hass.callService(s.owner==='native'?'climatecentral':'climatecentral_scheduler',service,data);if(service==='save_rule')this._scheduleDraft=null;
       }catch(err){this._schedulerNotice=t('Schemakommando: ','Scheduler command: ')+(err?.message||err);}finally{this._schedulerBusy=false;this._render();}
     }
 

@@ -3,13 +3,14 @@
     "step": {
       "user": {
         "title": "ClimateCentral",
-        "description": "Select your climate device and fault sensor. DEV10 is read-only toward the machine. Opt in to legacy history only for the existing Lyfco installation. No device commands. The bundled card is registered automatically in storage mode.",
+        "description": "Select your climate device and fault sensor. DEV11 starts in preview mode. Scheduler commands require explicit verified activation. Opt in to legacy history only for the existing Lyfco installation. The bundled card is registered automatically in storage mode.",
         "data": {
           "entity": "Climate device",
           "fault_entity": "Fault sensor",
           "telemetry_entity": "Legacy telemetry sensor (optional)",
           "defrost_entity": "Legacy defrost sensor (optional)",
           "legacy_history": "Read existing Lyfco history and helpers",
+          "main_power_entity": "Main power switch (optional)",
           "power_entity": "External power sensor (optional)",
           "energy_daily_entity": "Daily energy (optional)",
           "energy_monthly_entity": "Monthly energy (optional)",
@@ -73,6 +74,32 @@
           "description": "Reset only the separate native filter counter."
         }
       }
+    },
+    "activate_scheduler": {
+      "name": "Activate migrated scheduler",
+      "description": "Requires legacy scheduler disabled and HA restarted. First activation requires verified generation."
+    },
+    "deactivate_scheduler": {
+      "name": "Pause scheduler",
+      "description": "Stops scheduling without sending an appliance command."
+    },
+    "set_timer": {
+      "name": "Set timer"
+    },
+    "cancel_timer": {
+      "name": "Cancel timer"
+    },
+    "save_rule": {
+      "name": "Save schedule rule"
+    },
+    "delete_rule": {
+      "name": "Delete schedule rule"
+    },
+    "enable_rule": {
+      "name": "Enable or pause rule"
+    },
+    "set_schedule_enabled": {
+      "name": "Enable or pause schedule"
     }
   },
   "entity": {

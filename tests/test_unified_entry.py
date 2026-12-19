@@ -56,8 +56,8 @@ class EntryLifecycle(unittest.IsolatedAsyncioTestCase):
                 callbacks["changed"]=callback
                 return lambda: callbacks.pop("changed",None)
             def started(hass, callback):
-                callbacks["started"]=callback
-                return lambda: callbacks.pop("started",None)
+                callbacks.setdefault("started",[]).append(callback)
+                return lambda: callbacks["started"].remove(callback)
             def stopping(event, callback):
                 callbacks["stop"]=callback
                 return lambda: callbacks.pop("stop",None)
@@ -83,11 +83,11 @@ class EntryLifecycle(unittest.IsolatedAsyncioTestCase):
                      'homeassistant.helpers':mod('homeassistant.helpers'),
                      'homeassistant.helpers.update_coordinator':mod('homeassistant.helpers.update_coordinator',DataUpdateCoordinator=MockCoordinator),
                      'homeassistant.helpers.storage':mod('homeassistant.helpers.storage',Store=MockStore),
-                     'homeassistant.helpers.event':mod('homeassistant.helpers.event',async_track_state_change_event=listen),
+                     'homeassistant.helpers.event':mod('homeassistant.helpers.event',async_track_state_change_event=listen,async_track_time_interval=lambda *args:lambda:None),
                      'homeassistant.helpers.start':mod('homeassistant.helpers.start',async_at_started=started),
                      'homeassistant.helpers.service':mod('homeassistant.helpers.service',async_register_admin_service=admin),
                      'homeassistant.exceptions':mod('homeassistant.exceptions',HomeAssistantError=RuntimeError),
-                     'voluptuous':mod('voluptuous',Schema=lambda value:value,Required=lambda value:value,Optional=lambda value:value)}
+                     'voluptuous':mod('voluptuous',Schema=lambda value:value,Required=lambda value:value,Optional=lambda value,**kw:value,In=lambda x:x,Coerce=lambda x:x,Range=lambda **kw:kw,All=lambda *x:x)}
             # Reimport explicitly under isolated HA mocks, regardless of earlier legacy tests.
             with patch.dict(sys.modules, mocks):
                 sys.modules.pop('custom_components.climatecentral.coordinator',None)
@@ -106,11 +106,12 @@ class EntryLifecycle(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(data['performance'][0],'communication_unavailable')
                     self.assertEqual(data['performance'][1]['raw_logging'],'disabled')
                     self.assertEqual(data['native'][0],'disabled')
-                    self.assertIn('activation_not_implemented',data['scheduler'][1]['handover']['blockers'])
+                    self.assertIn('legacy_scheduler_active',data['scheduler'][1]['handover']['blockers'])
                     self.assertIn(('climatecentral','reset_native_filter'),services)
                     self.assertIn(('climatecentral','configure_native'),services)
+                    self.assertIn(('climatecentral','activate_scheduler'),services)
                     self.assertEqual(forwarded,['sensor','binary_sensor'])
-                    await callbacks['started'](hass)
+                    for callback in list(callbacks['started']): await callback(hass)
                     online=NS(state='heat',attributes={}); offline=NS(state='unavailable',attributes={})
                     hass.states[entry.data['entity']]=online
                     await callbacks['changed'](NS(data={'old_state':None,'new_state':online}))
@@ -146,6 +147,7 @@ class EntryLifecycle(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(unloaded,['sensor','binary_sensor'])
                     self.assertNotIn(('climatecentral','stage_migration'),services)
                     self.assertNotIn(('climatecentral','configure_native'),services)
+                    self.assertNotIn(('climatecentral','activate_scheduler'),services)
                     self.assertNotIn(('climatecentral','reset_native_filter'),services)
                     self.assertNotIn('changed',callbacks)
                     self.assertTrue(await climatecentral.async_setup_entry(hass,entry))

@@ -4,6 +4,12 @@ Home Assistant climate control, performance analysis and energy economics.
 
 ## Development status
 
+**2026.12.0b14-dev11** adds explicit native scheduler ownership transfer,
+verified snapshot import, durable execution reservations and local timer/rule
+actions. Preview remains the default. See [handover](docs/DEV11-scheduler.md),
+[roadmap](ROADMAP.md) and [handoff](HANDOFF.md). EnergyInsights integration
+is planned separately; existing economics remain unchanged.
+
 **2026.12.0b14-dev10** registers and version-updates the bundled Lovelace
 module automatically in storage mode. [Resource handling](docs/DEV10-card-resource.md).
 Existing duplicate/unknown resources and YAML mode require manual review.
