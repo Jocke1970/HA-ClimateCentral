@@ -11,6 +11,7 @@ async def async_setup_entry(hass, entry):
     import voluptuous as vol
     from .staging import stage, latest_stage, capture_legacy_states
     from .coordinator import PreviewCoordinator
+    from .card_resource import async_sync_card
 
     domain_data = hass.data.setdefault(DOMAIN, {})
     if not domain_data.get("static_registered"):
@@ -33,6 +34,12 @@ async def async_setup_entry(hass, entry):
         await coordinator.connection.stop()
         await coordinator.native.stop()
         raise
+    coordinator.card_resource = await async_sync_card(hass)
+    # Publish immediately, then keep the result in subsequent coordinator refreshes.
+    data = dict(coordinator.data)
+    state, attrs = data["migration"]
+    data["migration"] = (state, dict(attrs, card_resource=coordinator.card_resource))
+    coordinator.async_set_updated_data(data)
     stage_lock = asyncio.Lock()
 
     async def stage_migration(call):
@@ -77,7 +84,7 @@ async def async_setup_entry(hass, entry):
 
 async def async_unload_entry(hass, entry):
     # Coordinator stops polling when its final entity listener is removed.
-    # Static URL stays registered once per HA process; no dashboard edits made.
+    # Static URL and Lovelace entry remain registered across reloads.
     unloaded = await hass.config_entries.async_unload_platforms(entry, ["sensor", "binary_sensor"])
     if unloaded:
         hass.services.async_remove(DOMAIN, "stage_migration")

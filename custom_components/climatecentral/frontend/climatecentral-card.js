@@ -1,4 +1,4 @@
-/* ClimateCentral Card — 2026.12.0b14-dev9 | Standalone Home Assistant Lovelace card */
+/* ClimateCentral Card — 2026.12.0b14-dev10 | Standalone Home Assistant Lovelace card */
 (() => {
   'use strict';
   const TAG = 'climatecentral-card';

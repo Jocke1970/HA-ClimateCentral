@@ -51,6 +51,7 @@ class PreviewCoordinator(DataUpdateCoordinator):
         self._calendar_status = "not_selected"
         self._calendar_stamp = None
         self.staged = None
+        self.card_resource = {"status": "pending"}
         self.connection = ConnectionMonitor(hass, entry, self.connection_changed)
         self.native = NativeMonitor(hass, entry)
 
@@ -87,7 +88,7 @@ class PreviewCoordinator(DataUpdateCoordinator):
         invalid = any(snapshot[key] == "invalid" for key in ("scheduler_status", "milestones_status", "profile_status"))
         migration = {key: snapshot[key] for key in ("scheduler_status", "milestones_status", "profile_status", "telemetry_files", "archive_files")}
         migration.update(version=VERSION, target=self.cfg["entity"], read_only=True, legacy_active=legacy,
-                         card_url=CARD_URL, staged=self.staged, control_enabled=False, timer_present=scheduler["timer"] is not None,
+                         card_url=CARD_URL, card_resource=self.card_resource, staged=self.staged, control_enabled=False, timer_present=scheduler["timer"] is not None,
                          rule_count=len(scheduler["rules"]), milestone_count=len(snapshot["milestones"]))
         return {"operation": operation_preview(self.hass.states, self.cfg, now),
                 "migration": ("attention" if invalid else "preview", migration),

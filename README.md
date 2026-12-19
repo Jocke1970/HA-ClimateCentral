@@ -4,6 +4,10 @@ Home Assistant climate control, performance analysis and energy economics.
 
 ## Development status
 
+**2026.12.0b14-dev10** registers and version-updates the bundled Lovelace
+module automatically in storage mode. [Resource handling](docs/DEV10-card-resource.md).
+Existing duplicate/unknown resources and YAML mode require manual review.
+
 **2026.12.0b14-dev9** prepares the single-domain HACS layout, bundled icons and
 isolated package tests. [Packaging and rollback](docs/DEV9-packaging.md).
 Development only. Keep existing HA files and resources in place.

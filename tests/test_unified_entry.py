@@ -41,6 +41,17 @@ class EntryLifecycle(unittest.IsolatedAsyncioTestCase):
                 def __init__(self, hass, version, key): self.key=key
                 async def async_load(self): return saved.get(self.key)
                 async def async_save(self, data): saved[self.key]=data
+            class MockResourceStorage:
+                def __init__(self):
+                    self.items = [{"id": "old", "url": "/local/lyfco_12k_duo/climatecentral-card.js", "type": "module"}]
+                    self.updates = 0
+                async def async_get_info(self): return {"resources": len(self.items)}
+                def async_items(self): return self.items
+                async def async_update_item(self, item_id, data):
+                    assert item_id == "old"
+                    self.items[0].update(data)
+                    self.updates += 1
+            resources = MockResourceStorage()
             def listen(hass, ids, callback):
                 callbacks["changed"]=callback
                 return lambda: callbacks.pop("changed",None)
@@ -60,11 +71,14 @@ class EntryLifecycle(unittest.IsolatedAsyncioTestCase):
                 return True
             async def executor(func, *args):
                 return func(*args)
-            hass = NS(data={}, config=NS(path=lambda *paths: str(Path(td).joinpath(*paths)),time_zone='Europe/Stockholm',components={'climatecentral_scheduler'}),
+            hass = NS(data={"lovelace":NS(resources=resources)}, config=NS(path=lambda *paths: str(Path(td).joinpath(*paths)),time_zone='Europe/Stockholm',components={'climatecentral_scheduler'}),
                       states={}, services=NS(has_service=lambda *args: False, async_remove=lambda d,n:services.pop((d,n),None)), bus=NS(async_listen_once=stopping), http=NS(async_register_static_paths=register),
                       async_add_executor_job=executor, config_entries=NS(async_forward_entry_setups=forward, async_unload_platforms=unload))
             entry = NS(entry_id='testentry',data={'entity':'climate.lyfco_12k_duo','fault_entity':'binary_sensor.problem','legacy_history':True})
             mocks = {'homeassistant':mod('homeassistant'), 'homeassistant.components':mod('homeassistant.components'),
+                     'homeassistant.components.lovelace':mod('homeassistant.components.lovelace'),
+                     'homeassistant.components.lovelace.const':mod('homeassistant.components.lovelace.const',LOVELACE_DATA="lovelace"),
+                     'homeassistant.components.lovelace.resources':mod('homeassistant.components.lovelace.resources',ResourceStorageCollection=MockResourceStorage),
                      'homeassistant.components.http':mod('homeassistant.components.http',StaticPathConfig=lambda *args:args),
                      'homeassistant.helpers':mod('homeassistant.helpers'),
                      'homeassistant.helpers.update_coordinator':mod('homeassistant.helpers.update_coordinator',DataUpdateCoordinator=MockCoordinator),
@@ -83,6 +97,9 @@ class EntryLifecycle(unittest.IsolatedAsyncioTestCase):
                     self.assertTrue(await climatecentral.async_setup_entry(hass,entry))
                     data=entry.runtime_data.data
                     self.assertEqual(data['migration'][0],'preview')
+                    self.assertEqual(data['migration'][1]['card_resource']['status'], 'updated')
+                    self.assertEqual(resources.items[0]['url'], data['migration'][1]['card_url'])
+                    self.assertEqual(resources.updates, 1)
                     self.assertEqual(data['migration'][1]['legacy_active'],['climatecentral_scheduler'])
                     self.assertFalse(data['scheduler'][1]['ready'])
                     self.assertEqual(data['calendar'][0],'no_data')
@@ -133,6 +150,8 @@ class EntryLifecycle(unittest.IsolatedAsyncioTestCase):
                     self.assertNotIn('changed',callbacks)
                     self.assertTrue(await climatecentral.async_setup_entry(hass,entry))
                     self.assertEqual(len(static),1)
+                    self.assertEqual(resources.updates,1)
+                    self.assertEqual(entry.runtime_data.data["migration"][1]["card_resource"]["status"],"current")
                     self.assertIsNotNone(entry.runtime_data.data["native"][1]["periods"])
                     self.assertIn(('climatecentral','stage_migration'),services)
                     await climatecentral.async_unload_entry(hass,entry)

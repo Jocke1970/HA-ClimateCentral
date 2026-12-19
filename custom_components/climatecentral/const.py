@@ -1,5 +1,5 @@
 """ClimateCentral's transitional, read-only integration."""
 DOMAIN = "climatecentral"
-VERSION = "2026.12.0b14.dev9"
-CARD_URL = "/climatecentral/frontend/climatecentral-card.js?v=2026.12.0b14.dev9"
+VERSION = "2026.12.0b14.dev10"
+CARD_URL = "/climatecentral/frontend/climatecentral-card.js?v=2026.12.0b14.dev10"
 LEGACY_DOMAINS = ("climatecentral_scheduler", "climatecentral_history", "climatecentral_performance")

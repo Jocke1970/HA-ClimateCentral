@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "ClimateCentral",
-        "description": "Välj klimatenhet och felsensor. DEV9 är skrivskyddad gentemot maskinen. Aktivera äldre historik endast för den befintliga Lyfco-installationen. Inga maskinkommandon eller ändringar av dashboards utförs.",
+        "description": "Välj klimatenhet och felsensor. DEV10 är skrivskyddad gentemot maskinen. Aktivera äldre historik endast för den befintliga Lyfco-installationen. Inga maskinkommandon utförs. Det medföljande kortet registreras automatiskt i lagringsläge.",
         "data": {
           "entity": "Klimatenhet",
           "fault_entity": "Felsensor",
