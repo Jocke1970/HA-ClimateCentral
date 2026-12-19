@@ -56,3 +56,14 @@ Checklist: installation/version, source mappings, prices, COP/EER, logging and
 restart, legacy history and linked reports, timer/scheduler ownership, dashboard
 resource, and offline/reconnect behavior. Real HA verification remains required
 before promoting to main.
+
+## Maintainer release activation
+
+The CI workflow publishes a prerelease only after successful regression tests
+on a push to *beta* whose head commit subject is exactly
+`Publish approved beta <manifest-version>` (substitute the actual version).
+This is an explicit release action after maintainer approval, not a general
+release-on-merge rule. Routine dev, PR and beta builds do not publish; existing
+tags are never overwritten, main is not changed, and release permissions are
+scoped to the conditional publication job. The prerelease tag must match the
+verified beta commit and manifest.
