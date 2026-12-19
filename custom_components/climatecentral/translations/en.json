@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "ClimateCentral",
-        "description": "Select your climate device and fault sensor. DEV7 is read-only toward the machine. Opt in to legacy history only for the existing Lyfco installation. No device commands or dashboard changes are made.",
+        "description": "Select your climate device and fault sensor. DEV8 is read-only toward the machine. Opt in to legacy history only for the existing Lyfco installation. No device commands or dashboard changes are made.",
         "data": {
           "entity": "Climate device",
           "fault_entity": "Fault sensor",
@@ -72,6 +72,28 @@
           "name": "Confirm",
           "description": "Reset only the separate native filter counter."
         }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "cop_gross": {
+        "name": "ClimateCentral Gross COP"
+      },
+      "cop_net": {
+        "name": "ClimateCentral Net COP"
+      },
+      "eer_gross": {
+        "name": "ClimateCentral Gross sensible EER"
+      },
+      "eer_net": {
+        "name": "ClimateCentral Net sensible EER"
+      },
+      "eer_total_gross": {
+        "name": "ClimateCentral Gross total EER"
+      },
+      "eer_total_net": {
+        "name": "ClimateCentral Net total EER"
       }
     }
   }

@@ -34,4 +34,13 @@ with sync_playwright() as p:
         assert card.locator('.control-preset').bounding_box()['y']>card.locator('.control-swing').bounding_box()['y']
         assert card.evaluate('(el)=>{const a=el.shadowRoot.querySelector(".controls");return a.scrollWidth<=a.clientWidth+1}')
     print(f'PASS: Chromium mock HA layout, compact height {height:.0f}px at 499px, stacked at 320/280px, real click toggles')
+    state[config['fault_entity']]={'state':'off','attributes':{'fault_code':0}}
+    state['sensor.climatecentral_lyfco_net']={'state':'ready','attributes':{'data':{'sample':{
+        'ts':now,'mode':'heat','active':True,'cop_gross':1.30549}}}}
+    card.evaluate('(el,s)=>el.hass={states:s}',state)
+    assert card.locator('.cc-ratio').inner_text()=='COP brutto 1,31'
+    for width in [499,320,280]:
+        page.evaluate('(w)=>document.querySelector("#wrap").style.width=w+"px"',width)
+        assert card.locator('.head').evaluate('(h)=>h.scrollWidth<=h.clientWidth+1')
+        assert card.locator('.cc-ratio').bounding_box()['x']+card.locator('.cc-ratio').bounding_box()['width']<=card.locator('.head-temp').bounding_box()['x']
     browser.close()

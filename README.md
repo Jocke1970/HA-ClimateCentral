@@ -4,6 +4,8 @@ Home Assistant climate control, performance analysis and energy economics.
 
 ## Development status
 
+**2026.12.0b14-dev8** adds six numeric COP/EER sensors and a mode-aware header with explicit net/gross labels. See [dev8](docs/DEV8-efficiency.md).
+
 **2026.12.0b14-dev7** adds native cycle/defrost/filter diagnostics, matched active-heating economics and read-only scheduler handover preflight. See [dev7](docs/DEV7-native-diagnostics.md). Legacy remains authoritative; no control activation.
 
 **2026.12.0b14-dev6** adds opt-in native sensor sampling, independently persisted calibration/settings, verified settings import and isolated telemetry with day/week/month replay. See [dev6](docs/DEV6-native-telemetry.md). Legacy control and historical data remain authoritative.

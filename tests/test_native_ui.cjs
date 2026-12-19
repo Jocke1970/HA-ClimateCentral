@@ -12,3 +12,26 @@ let html=c._nativeReadout();assert(html.includes('Avfrostning misstänkt')&&html
 states['sensor.climatecentral_native_telemetry'].attributes.target='climate.other';assert.equal(c._nativeReadout(),'');
 states['sensor.climatecentral_native_telemetry'].attributes={target:id,shadow:true,enabled:false};assert.equal(c._nativeReadout(),'');
 console.log('PASS: native shadow values separate, device isolation, no disabled placeholder');
+
+const live=states['sensor.climatecentral_native_telemetry'], ts=Date.now()/1000;
+const ratio={ts,mode:'heat',reason:'ready',compressor_est:true,gross_sensible_ratio:1.30549,net_sensible_ratio:null};
+const header=()=>c._headerRatio(states[id].state,{active:true});
+states['sensor.climatecentral_lyfco_net']={state:'ready',attributes:{data:{sample:{ts,mode:'heat',active:true,cop_gross:1.30549}}}};
+assert(header().includes('COP brutto 1,31'));
+live.attributes={target:id,enabled:true,data:ratio};
+ratio.net_sensible_ratio=0.912;
+assert(header().includes('COP netto 0,91'));
+assert.equal(c._headerRatio('heat',{active:false}),'');
+for(const change of [{ts:ts-180},{mode:'cool'},{reason:'defrost'},{compressor_est:false}]){
+  live.attributes.data={...ratio,...change};assert.equal(header(),'');
+}
+live.attributes.data=null;assert.equal(header(),'');
+states[id].state='cool';
+live.attributes.data={...ratio,mode:'cool',net_sensible_ratio:1.91,net_total_ratio:2.4};
+assert(header().includes('EER netto 1,91'));
+states[id].attributes.hvac_action='cooling';
+c.hass={states};
+assert(c.shadowRoot.innerHTML.includes('EER netto 1,91'));
+states[id].attributes.hvac_action='idle';c.hass={states};
+assert(!c.shadowRoot.innerHTML.includes('EER netto 1,91'));
+console.log('PASS: live header basis, legacy gross, stale/idle/defrost suppression');

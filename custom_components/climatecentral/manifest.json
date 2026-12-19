@@ -1,7 +1,7 @@
 {
   "domain": "climatecentral",
   "name": "ClimateCentral",
-  "version": "2026.12.0b14.dev7",
+  "version": "2026.12.0b14.dev8",
   "config_flow": true,
   "documentation": "https://github.com/Jocke1970/HA-ClimateCentral",
   "issue_tracker": "https://github.com/Jocke1970/HA-ClimateCentral/issues",

@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "ClimateCentral",
-        "description": "Välj klimatenhet och felsensor. DEV7 är skrivskyddad gentemot maskinen. Aktivera äldre historik endast för den befintliga Lyfco-installationen. Inga maskinkommandon eller ändringar av dashboards utförs.",
+        "description": "Välj klimatenhet och felsensor. DEV8 är skrivskyddad gentemot maskinen. Aktivera äldre historik endast för den befintliga Lyfco-installationen. Inga maskinkommandon eller ändringar av dashboards utförs.",
         "data": {
           "entity": "Klimatenhet",
           "fault_entity": "Felsensor",
@@ -72,6 +72,28 @@
           "name": "Bekräfta",
           "description": "Nollställ endast den separata filterräknaren."
         }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "cop_gross": {
+        "name": "ClimateCentral COP brutto"
+      },
+      "cop_net": {
+        "name": "ClimateCentral COP netto"
+      },
+      "eer_gross": {
+        "name": "ClimateCentral EER brutto (sensibel)"
+      },
+      "eer_net": {
+        "name": "ClimateCentral EER netto (sensibel)"
+      },
+      "eer_total_gross": {
+        "name": "ClimateCentral EER brutto (total)"
+      },
+      "eer_total_net": {
+        "name": "ClimateCentral EER netto (total)"
       }
     }
   }
