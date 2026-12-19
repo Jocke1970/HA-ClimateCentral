@@ -1,7 +1,7 @@
 import csv, datetime as dt, importlib.util, tempfile, unittest
 from pathlib import Path
 from zoneinfo import ZoneInfo
-P=Path(__file__).resolve().parents[1]/'custom_components/climatecentral_history/engine.py'
+P=Path(__file__).resolve().parents[1]/'legacy/custom_components/climatecentral_history/engine.py'
 spec=importlib.util.spec_from_file_location('calendar_engine',P); m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 Z=ZoneInfo('Europe/Stockholm')
 FIELDS=['timestamp','mode','fan','watts','heat_w','spot_sek_kwh','gas_sek_kwh_heat','fault_state','defrost_phase','boot','config_ready','outdoor_c']

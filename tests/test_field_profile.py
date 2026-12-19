@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo
 ROOT=Path(__file__).resolve().parents[1]
 def mod(name,path):
     s=importlib.util.spec_from_file_location(name,ROOT/path);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
-h=mod('hist','custom_components/climatecentral_history/engine.py');p=mod('perf','custom_components/climatecentral_performance/engine.py')
+h=mod('hist','legacy/custom_components/climatecentral_history/engine.py');p=mod('perf','legacy/custom_components/climatecentral_performance/engine.py')
 Z=ZoneInfo('Europe/Stockholm')
 class Field(unittest.TestCase):
     def test_profile_and_replay(self):

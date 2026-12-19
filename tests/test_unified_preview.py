@@ -107,7 +107,7 @@ class UnifiedPreview(unittest.TestCase):
     def test_bundled_engines_and_card_match_legacy_baseline(self):
         component = ROOT / 'custom_components/climatecentral'
         for name, old in [('schedule_engine.py','climatecentral_scheduler'),('history_engine.py','climatecentral_history'),('performance_engine.py','climatecentral_performance')]:
-            self.assertEqual((component/name).read_bytes(), (ROOT/'custom_components'/old/'engine.py').read_bytes())
+            self.assertEqual((component/name).read_bytes(), (ROOT/'legacy/custom_components'/old/'engine.py').read_bytes())
         self.assertEqual((component/'frontend/climatecentral-card.js').read_bytes(), (ROOT/'www/lyfco_12k_duo/climatecentral-card.js').read_bytes())
         self.assertTrue(json.loads((component/'manifest.json').read_text())['config_flow'])
         self.assertEqual(json.loads((component/'strings.json').read_text()), json.loads((component/'translations/en.json').read_text()))

@@ -20,7 +20,7 @@ module('homeassistant.helpers.event',async_track_time_interval=lambda *args:lamb
 module('homeassistant.helpers.start',async_at_started=lambda *args:None)
 module('homeassistant.helpers.service',async_register_admin_service=lambda *a,**kw:None)
 module('homeassistant.const',EVENT_HOMEASSISTANT_STOP='stop')
-sys.path.insert(0,str(ROOT/'custom_components'))
+sys.path.insert(0,str(ROOT/'legacy/custom_components'))
 import climatecentral_scheduler as integration
 from climatecentral_scheduler.engine import command,rule_fields,slot,due_rules,next_rule,choose,timer_due
 from climatecentral_scheduler import persistence

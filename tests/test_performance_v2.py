@@ -2,7 +2,7 @@ import importlib.util
 import math
 from pathlib import Path
 import unittest
-P=Path(__file__).resolve().parents[1]/'custom_components/climatecentral_performance/engine.py'
+P=Path(__file__).resolve().parents[1]/'legacy/custom_components/climatecentral_performance/engine.py'
 spec=importlib.util.spec_from_file_location('engine',P); engine=importlib.util.module_from_spec(spec);spec.loader.exec_module(engine)
 
 class Performance(unittest.TestCase):

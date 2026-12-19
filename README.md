@@ -4,6 +4,10 @@ Home Assistant climate control, performance analysis and energy economics.
 
 ## Development status
 
+**2026.12.0b14-dev9** prepares the single-domain HACS layout, bundled icons and
+isolated package tests. [Packaging and rollback](docs/DEV9-packaging.md).
+Development only. Keep existing HA files and resources in place.
+
 **2026.12.0b14-dev8** adds six numeric COP/EER sensors and a mode-aware header with explicit net/gross labels. See [dev8](docs/DEV8-efficiency.md).
 
 **2026.12.0b14-dev7** adds native cycle/defrost/filter diagnostics, matched active-heating economics and read-only scheduler handover preflight. See [dev7](docs/DEV7-native-diagnostics.md). Legacy remains authoritative; no control activation.
@@ -28,7 +32,8 @@ Promote via pull requests after passing CI; publish a versioned beta only after 
 
 ## Source layout
 
-- `custom_components/`: current scheduler, history and performance integrations.
+- `custom_components/climatecentral/`: unified integration including the bundled card.
+- `legacy/custom_components/`: original scheduler, history and performance sources for existing deployments.
 - `packages/lyfco_12k_duo/`: legacy YAML packages and supporting Python code.
 - `www/lyfco_12k_duo/`: Lovelace card.
 - `tests/`: Python, JavaScript and Chromium mock regression tests.
@@ -45,6 +50,6 @@ node --check www/lyfco_12k_duo/climatecentral-card.js
 
 ## Migration roadmap
 
-Before HACS distribution, consolidate the three existing domains and legacy package-dependent backend into one `custom_components/climatecentral/` integration. Add a configuration flow and device/entity mapping instead of hardcoded local sensor IDs; isolate local airflow profiles and milestone storage from repository assets. Implement idempotent migration of existing scheduler rules, timer deadlines, field profiles, telemetry and archives, retaining original data and providing rollback. Register the bundled Lovelace resource without duplicates; test coexistence and removal of legacy components explicitly. Keep both Swedish and English text consistent. A mock browser test does not replace validation in a real Home Assistant installation.
+The unified integration has a config flow and a separate native recorder. Finish moving remaining package-dependent features and installation-specific mappings into the unified integration. Implement idempotent migration of existing scheduler rules, timer deadlines, field profiles, telemetry and archives, retaining original data and providing rollback. Register the bundled Lovelace resource without duplicates; test coexistence and removal of legacy components explicitly. Keep both Swedish and English text consistent. A mock browser test does not replace validation in a real Home Assistant installation.
 
 Until that work is complete, the repository is the source of truth for development, not an automatic HACS installer.

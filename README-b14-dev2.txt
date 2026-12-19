@@ -7,8 +7,8 @@ värmehistorik, befintliga CSV-filer, styrkommandon eller replay-resultat.
 
 INSTALLATION
 1. Ta backup av HA-konfigurationen, paketkatalogen, JS-kortet och HA Storage.
-2. Kopiera custom_components/climatecentral_performance/ och
-   custom_components/climatecentral_history/ till /config/custom_components/.
+2. Kopiera legacy/custom_components/climatecentral_performance/ och
+   legacy/custom_components/climatecentral_history/ till /config/custom_components/.
 3. Kopiera de två YAML-filerna under packages/lyfco_12k_duo/ till
    /config/packages/lyfco_12k_duo/. Lämna samtliga övriga b13-filer kvar.
 4. Ersätt /config/www/lyfco_12k_duo/climatecentral-card.js med medföljande JS.

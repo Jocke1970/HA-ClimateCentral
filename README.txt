@@ -2,7 +2,7 @@ ClimateCentral 2026.12.0b13 — Timer & Scheduler (beta)
 
 UPPGRADERING FRÅN b12
 1. Ta backup på HA, inklusive /config/packages/lyfco_12k_duo och CSV-filer.
-2. Kopiera den nya katalogen custom_components/climatecentral_scheduler/ till
+2. Kopiera den nya katalogen legacy/custom_components/climatecentral_scheduler/ till
    /config/custom_components/climatecentral_scheduler/ (samtliga filer).
 3. Lägg till packages/lyfco_12k_duo/lyfco_12k_duo_scheduler.yaml under
    /config/packages/lyfco_12k_duo/. Befintliga paketfiler behöver inte ersättas.

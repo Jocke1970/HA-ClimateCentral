@@ -2,7 +2,7 @@ ClimateCentral 2026.12.0b14-dev1 — Economy Calendar & Milestones (utvecklingsv
 
 Bygger på b13 + UI Patch 2. Denna ZIP är ett tillägg, inte en komplett b14-release.
 Installera endast om b13 redan finns. Ta backup av kortet och paketkatalogen.
-Kopiera custom_components/climatecentral_history/ till /config/custom_components/.
+Kopiera legacy/custom_components/climatecentral_history/ till /config/custom_components/.
 Kopiera packages/lyfco_12k_duo/lyfco_12k_duo_history.yaml till motsvarande katalog.
 Ersätt www/lyfco_12k_duo/climatecentral-card.js.
 Kör ha core check, starta om HA vid godkänd kontroll och Ctrl+F5.

@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "ClimateCentral",
-        "description": "Select your climate device and fault sensor. DEV8 is read-only toward the machine. Opt in to legacy history only for the existing Lyfco installation. No device commands or dashboard changes are made.",
+        "description": "Select your climate device and fault sensor. DEV9 is read-only toward the machine. Opt in to legacy history only for the existing Lyfco installation. No device commands or dashboard changes are made.",
         "data": {
           "entity": "Climate device",
           "fault_entity": "Fault sensor",
