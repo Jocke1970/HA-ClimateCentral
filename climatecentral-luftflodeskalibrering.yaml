@@ -1,0 +1,49 @@
+# Lovelace card only. Do not copy into packages.
+type: entities
+title: ClimateCentral – Luftflödeskalibrering HEAT / COOL
+show_header_toggle: false
+entities:
+- entity: input_select.climatecentral_lyfco_airflow_model
+  name: Modell för varmluft
+- entity: input_number.climatecentral_lyfco_supply_low
+  name: Varmluft LOW (uppmätt)
+- entity: input_number.climatecentral_lyfco_supply_high
+  name: Varmluft HIGH (uppmätt)
+- entity: input_select.climatecentral_lyfco_hose_mode
+  name: Slangkonfiguration
+- entity: input_number.climatecentral_lyfco_exhaust_low
+  name: Frånluft LOW
+- entity: input_number.climatecentral_lyfco_exhaust_high
+  name: Frånluft HIGH
+- entity: input_text.climatecentral_lyfco_outdoor_entity
+  name: Utomhusgivare (entitets-ID)
+- entity: input_number.climatecentral_lyfco_gas_vent_loss
+  name: Extra gasolventilationsförlust (W)
+- entity: input_number.climatecentral_lyfco_gas_efficiency
+  name: Gasol – verkningsgrad (0 = antag 100 %)
+- entity: sensor.climatecentral_lyfco_outdoor_calibration
+  name: Aktuell utomhustemperatur
+- entity: binary_sensor.climatecentral_lyfco_outdoor_valid
+  name: Utomhusgivare giltig
+- entity: sensor.climatecentral_lyfco_recalculated_history
+  name: Senaste omräkning (Unix-tid)
+- entity: input_number.climatecentral_lyfco_cool_supply_low
+  name: Kylluft LOW
+- entity: input_number.climatecentral_lyfco_cool_supply_high
+  name: Kylluft HIGH
+- entity: input_number.climatecentral_lyfco_cool_exhaust_low
+  name: Frånluft kyla LOW
+- entity: input_number.climatecentral_lyfco_cool_exhaust_high
+  name: Frånluft kyla HIGH
+- entity: input_number.climatecentral_lyfco_cool_threshold
+  name: Cool compressor threshold (0 = 300 W)
+- entity: input_text.climatecentral_lyfco_rh_inlet_entity
+  name: RH Insug entity
+- entity: input_text.climatecentral_lyfco_rh_outlet_entity
+  name: RH Utblås entity
+- entity: input_text.climatecentral_lyfco_rh_room_entity
+  name: RH Rum entity
+- entity: input_text.climatecentral_lyfco_rh_outdoor_entity
+  name: RH Utomhus entity
+- entity: sensor.climatecentral_lyfco_performance_v2
+  name: Prestandamotor dev2

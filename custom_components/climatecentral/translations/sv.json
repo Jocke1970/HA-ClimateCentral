@@ -1,0 +1,167 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "ClimateCentral",
+        "description": "Välj klimatenhet och felsensor. Betaversionen startar i förhandsvisningsläge. Schemaläggaren kräver uttrycklig verifierad aktivering. Aktivera äldre historik endast för den befintliga Lyfco-installationen. Det medföljande kortet registreras automatiskt i lagringsläge.",
+        "data": {
+          "entity": "Klimatenhet",
+          "fault_entity": "Felsensor",
+          "telemetry_entity": "Äldre telemetrisensor (valfri)",
+          "defrost_entity": "Äldre avfrostningssensor (valfri)",
+          "legacy_history": "Läs befintlig Lyfco-historik och hjälpare",
+          "main_power_entity": "Huvudströmbrytare (valfri)",
+          "power_entity": "Extern effektsensor (valfri)",
+          "energy_daily_entity": "Energi idag (valfri)",
+          "energy_monthly_entity": "Energi månad (valfri)",
+          "compressor_threshold": "Effektgräns för uppskattad kompressordrift (W)"
+        },
+        "data_description": {
+          "legacy_history": "Endast för climate.lyfco_12k_duo. Lämna avstängd för andra enheter.",
+          "telemetry_entity": "Använder befintlig Lyfco-sensor som standard när historik är aktiverad.",
+          "defrost_entity": "Använder befintlig Lyfco-sensor som standard när historik är aktiverad."
+        }
+      }
+    },
+    "error": {
+      "legacy_target_mismatch": "Äldre historik är kopplad till climate.lyfco_12k_duo.",
+      "duplicate_source": "Välj olika telemetri- och avfrostningssensorer."
+    },
+    "abort": {
+      "single_instance_allowed": "Endast en förhandsvisningsinstans stöds.",
+      "already_configured": "Endast en förhandsvisningsinstans stöds."
+    }
+  },
+  "services": {
+    "stage_migration": {
+      "name": "Förbered migreringskopia",
+      "description": "Skapar en verifierad lokal kopia. Aktiverar inte styrning.",
+      "fields": {
+        "confirm": {
+          "name": "Bekräfta kopiering",
+          "description": "Kopierar lokala historik- och lagringsfiler utan att ändra originalen."
+        }
+      }
+    },
+    "configure_native": {
+      "name": "Konfigurera separat telemetri",
+      "description": "Sparar oberoende inställningar och kan logga separata mätvärden. Ingen maskinstyrning.",
+      "fields": {
+        "confirm": {
+          "name": "Bekräfta",
+          "description": "Bekräfta separata telemetriinställningar."
+        },
+        "enabled": {
+          "name": "Logga mätvärden",
+          "description": "Aktivera eller pausa separat loggning."
+        },
+        "settings": {
+          "name": "Inbyggda inställningar",
+          "description": "Komplett sensormappning och kalibrering, eller utelämna för att behålla nuvarande."
+        },
+        "generation": {
+          "name": "Verifierad generation",
+          "description": "Importera kalibrering från en migreringskopia i stället för manuella inställningar."
+        }
+      }
+    },
+    "reset_native_filter": {
+      "name": "Nollställ separat filterräknare",
+      "description": "Sparar ny tidpunkt för nollställning av uppskattad fläktdrift. Äldre räknare ändras inte.",
+      "fields": {
+        "confirm": {
+          "name": "Bekräfta",
+          "description": "Nollställ endast den separata filterräknaren."
+        }
+      }
+    },
+    "activate_scheduler": {
+      "name": "Aktivera migrerad schemaläggare",
+      "description": "Kräver att äldre schemaläggare är avstängd och HA omstartad. Första aktivering kräver verifierad generation."
+    },
+    "deactivate_scheduler": {
+      "name": "Pausa schemaläggaren",
+      "description": "Stoppar schemaläggning utan maskinkommando."
+    },
+    "set_timer": {
+      "name": "Ställ timer"
+    },
+    "cancel_timer": {
+      "name": "Avbryt timer"
+    },
+    "save_rule": {
+      "name": "Spara schemaregel"
+    },
+    "delete_rule": {
+      "name": "Ta bort schemaregel"
+    },
+    "enable_rule": {
+      "name": "Aktivera eller pausa regel"
+    },
+    "set_schedule_enabled": {
+      "name": "Aktivera eller pausa schema"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "cop_gross": {
+        "name": "ClimateCentral COP brutto"
+      },
+      "cop_net": {
+        "name": "ClimateCentral COP netto"
+      },
+      "eer_gross": {
+        "name": "ClimateCentral EER brutto (sensibel)"
+      },
+      "eer_net": {
+        "name": "ClimateCentral EER netto (sensibel)"
+      },
+      "eer_total_gross": {
+        "name": "ClimateCentral EER brutto (total)"
+      },
+      "eer_total_net": {
+        "name": "ClimateCentral EER netto (total)"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Elpriser",
+        "data": {
+          "current_price_entity": "Aktuellt rörligt bruttopris",
+          "monthly_price_entity": "Månadens rörliga bruttopris",
+          "fallback_mode": "Reservkälla",
+          "fallback_price_entity": "Alternativ bruttoprissensor",
+          "manual_gross_price": "Manuellt bruttopris (SEK/kWh)",
+          "price_contract": "Elprisavtal",
+          "reference_watts": "Referenselement (W)",
+          "history_generation": "Verifierad historikgeneration (valfri)",
+          "history_cutover": "Historikens brytpunkt (ISO med tidszon)"
+        },
+        "data_description": {
+          "history_generation": "SHA-256 från stage_migration. Båda historikfälten krävs för länkning.",
+          "history_cutover": "Exempel: 2026-12-19T18:00:00+01:00. Äldre CSV före, native efter."
+        }
+      }
+    },
+    "error": {
+      "invalid_price": "Kontrollera pris- och historikinställningar."
+    }
+  },
+  "selector": {
+    "fallback_mode": {
+      "options": {
+        "none": "Ingen",
+        "manual": "Manuellt",
+        "sensor": "Sensor"
+      }
+    },
+    "price_contract": {
+      "options": {
+        "spot": "Spotpris",
+        "monthly": "Månadspris"
+      }
+    }
+  }
+}

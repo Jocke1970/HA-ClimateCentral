@@ -1,0 +1,74 @@
+type: custom:climatecentral-card
+entity: climate.lyfco_12k_duo
+name: Lyfco 12K Duo
+allowed_fan_modes: [low, high]
+language: sv
+expanded: true
+compact_mode: true
+dynamic_colors: true
+show_analytics_default: false
+show_analytics_summary: true
+energy_expanded: false
+performance_expanded: false
+default_on_mode: heat
+power_entity: sensor.lyfco_12k_duo_power
+performance:
+  enabled: true
+  inlet_temperature_entity: sensor.lyfco_12k_insugsluft
+  outlet_temperature_entity: sensor.lyfco_12k_utblas
+  rated_cop: 2.5
+  min_power_w: 300
+  airflow_calibrated: false
+  airflow:
+    low: 250
+    high: 400
+  telemetry_entity: sensor.climatecentral_lyfco_telemetry
+  net_entity: sensor.climatecentral_lyfco_net
+runtime_expanded: false
+runtime:
+  enabled: true
+  daily_entity: sensor.climatecentral_lyfco_runtime_daily
+  weekly_entity: sensor.climatecentral_lyfco_runtime_weekly
+  monthly_entity: sensor.climatecentral_lyfco_runtime_monthly
+  total_entity: sensor.climatecentral_lyfco_runtime_total
+  cost_daily_entity: sensor.vardagsrum_lyfco_12k_duo_electric_consumption_kwh_daily_energy_cost
+  cost_weekly_entity: sensor.vardagsrum_lyfco_12k_duo_electric_consumption_kwh_weekly_energy_cost
+  cost_monthly_entity: sensor.vardagsrum_lyfco_12k_duo_electric_consumption_kwh_monthly_energy_cost
+cost_expanded: false
+cost:
+  enabled: true
+  electricity_price_entity: sensor.nordpool_kwh_se3_sek_2_10_025
+  electricity_price_multiplier: 1.0
+  electricity_addon_sek_per_kwh: 0.0
+  gas_price_per_kg_entity: input_number.wecamp_gasolpris
+  gas_refill_price_sek: null
+  gas_fill_kg: 10
+  gas_energy_kwh_per_kg: 12.8
+  gas_efficiency: 1.0
+room_temperature_entity: sensor.tvoc_temperatur
+temperature_expanded: false
+fault_entity: binary_sensor.lyfco_12k_duo_problem
+energy_daily_entity: sensor.lyfco_12k_duo_energy_daily
+energy_weekly_entity: sensor.lyfco_12k_duo_energy_weekly
+energy_monthly_entity: sensor.lyfco_12k_duo_energy_monthly
+energy_total_entity: sensor.lyfco_12k_duo_energy
+comparison_expanded: false
+comparison:
+  enabled: true
+  resistive_power_w: 1500
+cycles_expanded: false
+cycles:
+  enabled: true
+  statistics_entity: sensor.climatecentral_lyfco_cycles
+maintenance_expanded: false
+maintenance:
+  enabled: true
+  statistics_entity: sensor.climatecentral_lyfco_filter
+  reset_entity: input_button.climatecentral_lyfco_filter_reset
+defrost_expanded: false
+defrost:
+  enabled: true
+  statistics_entity: sensor.climatecentral_lyfco_defrost
+scheduler:
+  enabled: true
+  status_entity: sensor.climatecentral_lyfco_scheduler

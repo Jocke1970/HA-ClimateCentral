@@ -1,0 +1,154 @@
+# b12: read-only telemetry; model selection is a local HA helper, never an AC command.
+input_select:
+  climatecentral_lyfco_airflow_model:
+    name: ClimateCentral Lyfco Airflow Model
+    options: [assumed, reference, measured]
+    icon: mdi:weather-windy
+template:
+- triggers:
+  - trigger: time_pattern
+    seconds: '0'
+  - trigger: homeassistant
+    event: start
+  actions:
+  - variables:
+      sample: |-
+        {% set mode = states('climate.lyfco_12k_duo') %}
+        {% set fan = state_attr('climate.lyfco_12k_duo','fan_mode') %}
+        {% set action = state_attr('climate.lyfco_12k_duo','hvac_action') %}
+        {% set model = states('input_select.climatecentral_lyfco_airflow_model') %}
+        {% set prior = (state_attr('sensor.climatecentral_lyfco_telemetry','data') or {}).get('sample',{}).get('model','assumed') %}
+        {% set model_ready = model in ['assumed','reference','measured'] %}
+        {% set model = model if model_ready else prior %}
+        {# Zero means not measured. Both warm-side measurements are required. #}
+        {% set measured_raw = {'low':states('input_number.climatecentral_lyfco_supply_low')|float(none),'high':states('input_number.climatecentral_lyfco_supply_high')|float(none)} %}
+        {% set measured_ready = measured_raw.low is not none and measured_raw.high is not none %}
+        {% set saved = (state_attr('sensor.climatecentral_lyfco_telemetry','data') or {}).get('sample',{}) %}
+        {% set measured = saved.get('flows',measured_raw) if not measured_ready and saved.get('model')=='measured' else measured_raw %}
+        {% set flows = {'low':250,'high':400} if model == 'assumed' else {'low':190,'high':300} if model == 'reference' else measured %}
+        {# Optional outdoor sensor: set exact entity ID here. #}
+        {% set outdoor_entity = states('input_text.climatecentral_lyfco_outdoor_entity') %}
+        {% set outdoor_entity = outdoor_entity if outdoor_entity.startswith('sensor.') else '' %}
+        {% set ov = states(outdoor_entity)|float(none) if outdoor_entity else none %}
+        {% set ou = state_attr(outdoor_entity,'unit_of_measurement') if outdoor_entity else none %}
+        {% set outdoor = (ov-32)*5/9 if ov is not none and ou == '°F' else ov if ou == '°C' else none %}
+        {% set threshold = 300 %}
+        {% set calibrated = model == 'measured' and measured_ready and flows.low is not none and flows.high is not none and flows.low > 0 and flows.high > 0 %}
+        {% set flow = flows.get(fan) if model != 'measured' or calibrated else none %}
+        {% set p = states('sensor.lyfco_12k_duo_power') | float(none) %}
+        {% set u = state_attr('sensor.lyfco_12k_duo_power','unit_of_measurement') %}
+        {% set w = p*1000 if p is not none and u == 'kW' else p if u == 'W' else none %}
+        {% set ns = namespace(t=[]) %}
+        {% for id in ['sensor.tvoc_temperatur','sensor.lyfco_12k_insugsluft','sensor.lyfco_12k_utblas'] %}
+          {% set v = states(id) | float(none) %}
+          {% set unit = state_attr(id,'unit_of_measurement') %}
+          {% set ns.t = ns.t + [(v-32)*5/9 if v is not none and unit == '°F' else v if unit == '°C' else none] %}
+        {% endfor %}
+        {% set internal = state_attr('climate.lyfco_12k_duo','current_temperature') | float(none) %}
+        {% set target = state_attr('climate.lyfco_12k_duo','temperature') | float(none) %}
+        {% if state_attr('climate.lyfco_12k_duo','temperature_unit') == '°F' %}
+          {% set internal = (internal-32)*5/9 if internal is not none else none %}
+          {% set target = (target-32)*5/9 if target is not none else none %}
+        {% endif %}
+        {% set delta = ns.t[2]-ns.t[1] if ns.t[1] is not none and ns.t[2] is not none else none %}
+        {% set active = mode == 'heat' and w is not none and w >= threshold %}
+        {% set heat = 0.335*flow*delta if active and flow is not none and flow > 0 and delta is not none and delta > 0 and action not in ['idle','off','fan','defrost','defrosting','cooling','drying'] else none if active else 0 if mode == 'heat' and w is not none and w >= 0 else none %}
+        {% set spot = states('sensor.nordpool_kwh_se3_sek_2_10_025') | float(none) %}
+        {% set scale = {'sek/kwh':1,'kr/kwh':1,'öre/kwh':0.01,'sek/mwh':0.001,'kr/mwh':0.001}.get((state_attr('sensor.nordpool_kwh_se3_sek_2_10_025','unit_of_measurement') or '') | lower | replace(' ','')) %}
+        {% set price = spot*scale if spot is not none and scale is not none else none %}
+        {% set gas = states('input_number.wecamp_gasolpris') | float(none) %}
+        {% set gu = (state_attr('input_number.wecamp_gasolpris','unit_of_measurement') or '') | lower | replace(' ','') %}
+        {% set gas = gas/12.8 if gas is not none and gas > 0 and gu in ['','kr/kg','sek/kg'] else none %}
+        {{ dict(ts=as_timestamp(now())|int, mode=mode, fan=fan, watts=w, room=ns.t[0], inlet=ns.t[1], outlet=ns.t[2], internal=internal, target=target, delta=delta, heat=heat, cop=heat/w if active and heat is not none else none, price=price, gas=gas, flows=flows, threshold=threshold, calibrated=calibrated, model=model, fault=states('binary_sensor.lyfco_12k_duo_problem'), hose=states('input_select.climatecentral_lyfco_hose_mode'), config_ready=model_ready and (model != 'measured' or calibrated), outdoor=outdoor, action=action, boot=trigger.platform == 'homeassistant', active=active) }}
+  - variables:
+      result: |-
+        {% set stored = state_attr('sensor.climatecentral_lyfco_telemetry','data') or {} %}
+        {% set model_key = dict(name=sample.model,flows=sample.flows,threshold=sample.threshold) %}
+        {# Do not commit transient helper state at startup. Preserve data, break interval chain. #}
+        {% if stored.get('model_key') and (sample.boot or not sample.config_ready or (stored.get('sample',{}).get('boot',false) and stored.get('model_key') != model_key and stored.get('pending_model') != model_key)) %}
+          {{ dict(stored, sample=dict(sample, boot=true, config_ready=false, heat=none, cop=none, calibrated=false), rows=[], rolling={}, pending_model=model_key if sample.config_ready and not sample.boot else none) }}
+        {% else %}
+        {% set changed = stored.get('model_key') != model_key %}
+        {% set archives = stored.get('archives',[]) %}
+        {% if changed and (stored.get('periods',{}).get('total',{}).get('seconds',0)>0 or stored.get('comparison',{}).get('periods',{}).get('total',{}).get('valid_seconds',0)>0) %}
+          {% set archives = archives + [dict(model=stored.get('model_key',{'name':'legacy_b6_b7','flows':stored.get('sample',{}).get('flows',{})}), started=stored.get('started'), ended=sample.ts, periods=stored.get('periods'), comparison=stored.get('comparison',{}))] %}
+        {% endif %}
+        {% set old = {} if changed else stored %}
+        {% set prev = old.get('sample',{}) %}
+        {% set dt = sample.ts - prev.get('ts',0) %}
+        {% set good = trigger.platform == 'time_pattern' and not prev.get('boot',false) and prev.get('config_ready',true) and sample.config_ready and 0 < dt <= 90 and sample.mode == prev.get('mode') == 'heat' and sample.heat is not none and prev.get('heat') is not none and sample.watts is not none and prev.get('watts') is not none and sample.watts >= 0 and prev.get('watts') >= 0 and sample.fan == prev.get('fan') and sample.flows == prev.get('flows') and sample.threshold == prev.get('threshold') %}
+        {% set h = (sample.heat + prev.heat)*dt/7200000 if good else 0 %}
+        {% set e = (sample.watts + prev.watts)*dt/7200000 if good else 0 %}
+        {% set priced = good and prev.get('price') is not none %}
+        {% set gaspriced = priced and prev.get('gas') is not none %}
+        {% set nowdt = now() %}
+        {% set keys = {'daily':nowdt.strftime('%Y-%m-%d'),'weekly':nowdt.strftime('%G-W%V'),'monthly':nowdt.strftime('%Y-%m'),'total':'total'} %}
+        {% set ns = namespace(periods={}, rows=[], roll={}, comparison={}) %}
+        {# Separate b7 cohort. Never reconstruct old price/energy data from savings. #}
+        {% set oldcmp = old.get('comparison',{}) %}
+        {% set cmpstarted = oldcmp.get('started',sample.ts) %}
+        {% set gas_kw = 1.5 %}
+        {% set fan_kw = 0.0105 %}
+        {% set gas_kwh_per_kg = 12.8 %}
+        {% set eligible = good and prev.get('ts',0) >= cmpstarted %}
+        {% set matched = eligible and gaspriced %}
+        {% set gas_hours = h/gas_kw %}
+        {% set gas_mass = h/gas_kwh_per_kg %}
+        {% set gas_fan = gas_hours*fan_kw %}
+        {% for k,key in keys.items() %}
+          {% set p = old.get('periods',{}).get(k,{}) %}
+          {% set same = p.get('key') == key %}
+          {% set p = p if same else {} %}
+          {% set add = good and same %}
+          {% set n = dict(key=key, heat=p.get('heat',0)+(h if add else 0), electricity=p.get('electricity',0)+(e if add else 0), seconds=p.get('seconds',0)+(dt if add else 0), direct_saving=p.get('direct_saving',0)+((h-e)*prev.price if add and priced else 0), direct_seconds=p.get('direct_seconds',0)+(dt if add and priced else 0), gas_saving=p.get('gas_saving',0)+(h*prev.gas-e*prev.price if add and gaspriced else 0), gas_seconds=p.get('gas_seconds',0)+(dt if add and gaspriced else 0)) %}
+          {% set ns.periods = dict(ns.periods, **{k:n}) %}
+          {% set cp = oldcmp.get('periods',{}).get(k,{}) %}
+          {% set samecmp = cp.get('key') == key %}
+          {% set cp = cp if samecmp else {} %}
+          {% set include = matched and samecmp %}
+          {% set cn = dict(key=key, valid_seconds=cp.get('valid_seconds',0)+(dt if eligible and samecmp else 0), seconds=cp.get('seconds',0)+(dt if include else 0), heat=cp.get('heat',0)+(h if include else 0), electricity=cp.get('electricity',0)+(e if include else 0), active_seconds=cp.get('active_seconds',0)+(dt*((sample.active|int)+(prev.active|int))/2 if include else 0), gas_kg=cp.get('gas_kg',0)+(gas_mass if include else 0), gas_hours=cp.get('gas_hours',0)+(gas_hours if include else 0), gas_fan_kwh=cp.get('gas_fan_kwh',0)+(gas_fan if include else 0), lyfco_cost=cp.get('lyfco_cost',0)+(e*prev.price if include else 0), direct_cost=cp.get('direct_cost',0)+(h*prev.price if include else 0), gas_cost=cp.get('gas_cost',0)+(h*prev.gas+gas_fan*prev.price if include else 0)) %}
+          {% set ns.comparison = dict(ns.comparison, **{k:cn}) %}
+        {% endfor %}
+        {% for r in old.get('rows',[]) if r[0] > sample.ts-900 and r[0] <= sample.ts %}
+          {% set ns.rows = ns.rows+[r] %}
+        {% endfor %}
+        {% if good %}{% set ns.rows = ns.rows+[[sample.ts,dt,h,e]] %}{% endif %}
+        {% for window in [300,900] %}
+          {% set z=namespace(h=0,e=0,s=0) %}
+          {% for r in ns.rows %}
+            {% set overlap = [0, [r[1], r[0]-(sample.ts-window)]|min]|max %}
+            {% set z.h=z.h+r[2]*overlap/r[1] %}{% set z.e=z.e+r[3]*overlap/r[1] %}{% set z.s=z.s+overlap %}
+          {% endfor %}
+          {% set ns.roll=dict(ns.roll, **{(window|string):dict(cop=z.h/z.e if z.e>0 and z.s>=window*0.8 else none, seconds=z.s)}) %}
+        {% endfor %}
+        {% set last = dict(cop=sample.cop,ts=sample.ts) if sample.cop is not none else old.get('last',{}) %}
+        {# Raw segments are immutable; aggregate all model segments with matching calendar periods. Never add combined totals to the raw segments. #}
+        {% set combined=namespace(periods={},comparison={},started=cmpstarted) %}
+        {% for a in archives if a.get('comparison',{}).get('started') is not none %}
+          {% set combined.started=[combined.started,a.comparison.started]|min %}
+        {% endfor %}
+        {% for k,key in keys.items() %}
+          {% set z=namespace(p=ns.periods[k],c=ns.comparison[k]) %}
+          {% for a in archives %}
+            {% set ap=a.get('periods',{}).get(k,{}) %}
+            {% set ac=a.get('comparison',{}).get('periods',{}).get(k,{}) %}
+            {% if ap.get('key')==key %}
+              {% for field,val in ap.items() if field!='key' and val is number and field in z.p %}{% set z.p=dict(z.p,**{field:z.p[field]+val}) %}{% endfor %}
+            {% endif %}
+            {% if ac.get('key')==key %}
+              {% for field,val in ac.items() if field!='key' and val is number and field in z.c %}{% set z.c=dict(z.c,**{field:z.c[field]+val}) %}{% endfor %}
+            {% endif %}
+          {% endfor %}
+          {% set combined.periods=dict(combined.periods,**{k:z.p}) %}
+          {% set combined.comparison=dict(combined.comparison,**{k:z.c}) %}
+        {% endfor %}
+        {{ dict(model_key=model_key,archives=archives,sample=sample,periods=ns.periods,rows=ns.rows,rolling=ns.roll,last=last,started=old.get('started',sample.ts),comparison=dict(started=cmpstarted,periods=ns.comparison,gas_power_w=gas_kw*1000,gas_fan_w=fan_kw*1000,gas_energy=gas_kwh_per_kg),combined_periods=combined.periods,combined_comparison=dict(started=combined.started,periods=combined.comparison,gas_power_w=gas_kw*1000,gas_fan_w=fan_kw*1000,gas_energy=gas_kwh_per_kg)) }}
+        {% endif %}
+  sensor:
+  - name: ClimateCentral Lyfco Telemetry
+    unique_id: climatecentral_lyfco_telemetry
+    default_entity_id: sensor.climatecentral_lyfco_telemetry
+    icon: mdi:chart-line
+    state: '{{ result.sample.ts }}'
+    attributes:
+      data: '{{ result }}'

@@ -1,0 +1,90 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const registry={};global.HTMLElement=class{attachShadow(){this.shadowRoot={addEventListener(){},innerHTML:''};}};global.customElements={get:k=>registry[k],define:(k,v)=>registry[k]=v};global.window={};
+vm.runInThisContext(fs.readFileSync(require('path').join(__dirname,'../www/lyfco_12k_duo/climatecentral-card.js'),'utf8'));
+const C=registry['climatecentral-card'], c=new C(), ts=Math.floor(Date.now()/1000), p={seconds:60,valid_seconds:60,heat:3.75,electricity:2.58,active_seconds:10872,gas_hours:2.5,gas_kg:3.75/12.8,gas_fan_kwh:.02625,lyfco_cost:5,direct_cost:8,gas_cost:11.5};
+c.setConfig({entity:'climate.test',language:'sv',expanded:true,show_analytics_default:true,performance:{enabled:true,telemetry_entity:'sensor.telemetry'},comparison:{enabled:true,resistive_power_w:1500},cycles:{enabled:true,statistics_entity:'sensor.cycles'},comparison_expanded:true,cycles_expanded:true});
+c.hass={states:{'climate.test':{state:'heat',attributes:{hvac_modes:['off','heat'],current_temperature:20,temperature:21,supported_features:1}},'sensor.telemetry':{state:String(ts),attributes:{data:{sample:{ts},comparison:{started:ts,gas_power_w:1500,gas_fan_w:10.5,periods:{daily:p,weekly:{...p,heat:7.5}}}}}},'sensor.cycles':{state:String(ts),attributes:{data:{ts,active:'off',started:ts,day:{starts:12,count:2,total:1200,shortest:300,longest:900,short:{e:.1,h:.15},long:{e:.2,h:.4}},completed:{seconds:900,cop:2,coverage:.9},rolling:{'3600':{duty:30}}}}}}};
+let html=c.shadowRoot.innerHTML;assert(html.includes('Jämförande värmeekonomi')&&html.includes('3,75 kWh')&&html.includes('6,50 kr')&&html.includes('Kompressorstatistik')&&html.includes('30 %'));
+c._click({target:{closest:()=>({dataset:{action:'comparison-period',value:'weekly'}})}});assert(c.shadowRoot.innerHTML.includes('7,50 kWh'));
+c._click({target:{closest:()=>({dataset:{action:'cycles'}})}});assert(!c.shadowRoot.innerHTML.includes('COP-täckning senaste drift'));
+const form=C.getConfigForm();assert(form.schema.find(x=>x.name==='comparison').schema.some(x=>x.name==='resistive_power_w'));assert(form.schema.find(x=>x.name==='cycles').schema.some(x=>x.name==='statistics_entity'));
+c.hass={states:{'climate.test':{state:'off',attributes:{}}}};assert(c.shadowRoot.innerHTML.includes('Inväntar giltiga värme- och prisintervall'));
+console.log('PASS: simulated JS render, period selection, expander, missing backend and visual schema');
+
+c.setConfig({entity:'climate.test',language:'sv',expanded:true,show_analytics_default:true,allowed_fan_modes:['low','high'],maintenance:{enabled:true,statistics_entity:'sensor.filter'},maintenance_expanded:true,defrost:{enabled:true,statistics_entity:'sensor.defrost'},defrost_expanded:true});
+c.hass={states:{'climate.test':{state:'heat',attributes:{fan_modes:['low','medium','high'],fan_mode:'high',hvac_modes:['off','heat']}},'sensor.filter':{state:'80',attributes:{data:{ts,seconds:288000,limit_hours:100,percent:80,status:'warning',since:ts}}},'sensor.defrost':{state:'suspected',attributes:{data:{ts,valid:true,event:{start:ts-60},day:{count:2,energy:.1,seconds:600},total:2}}}}};
+html=c.shadowRoot.innerHTML;assert(!html.includes('data-value="medium"')&&html.includes('Snart dags')&&html.includes('Misstänkt')&&html.includes('Filterunderhåll'));
+console.log('PASS: b8 fan filtering, maintenance and defrost rendering');
+
+// b9: the master toggle must not modify inner expander state or call HA services.
+const b=new C(); let calls=0;
+const h={states:{'climate.test':{state:'heat',attributes:{hvac_modes:['off','heat'],fan_modes:['low','medium','high'],fan_mode:'high',swing_modes:['off','on'],preset_modes:['sleep','comfort'],temperature:20,supported_features:1}},'sensor.runtime':{state:'4',attributes:{unit_of_measurement:'h'}},'sensor.power':{state:'850',attributes:{unit_of_measurement:'W'}}},callService:()=>{calls++;}};
+const click=(action,value)=>b._click({target:{closest:()=>({dataset:{action,value}})}});
+b.setConfig({entity:'climate.test',language:'sv',allowed_fan_modes:['low','high'],power_entity:'sensor.power',energy_expanded:true,runtime:{enabled:true,daily_entity:'sensor.runtime'},performance:{enabled:true},cycles:{enabled:true},comparison:{enabled:true},maintenance:{enabled:true},defrost:{enabled:true},cost:{enabled:true}});
+b.hass=h;
+let bh=b.shadowRoot.innerHTML;
+assert(bh.includes('class="compact"')&&bh.includes('Måltemperatur')&&bh.includes('Visa diagnostik och statistik')&&bh.includes('Idag 4 h 00 min'));
+assert(bh.includes('control-pair paired')&&!bh.includes('data-value="medium"'));
+const sections=['energy','performance','runtime','cycles','comparison','maintenance','defrost','cost'];
+for(const x of sections)assert(!bh.includes(`data-action="${x}"`),x+' hidden');
+const compactSize=b.getCardSize();
+click('analytics');bh=b.shadowRoot.innerHTML;
+assert(bh.includes('Dölj diagnostik och statistik')&&bh.includes('data-action="energy" aria-expanded="true"'));
+for(const x of sections)assert(bh.includes(`data-action="${x}"`),x+' visible');
+assert(b.getCardSize()>compactSize);
+click('cycles');assert(b.shadowRoot.innerHTML.includes('data-action="cycles" aria-expanded="true"'));
+click('analytics');assert(!b.shadowRoot.innerHTML.includes('data-action="cycles"'));assert(b.getCardSize()===compactSize);
+b.hass={...h};assert(!b.shadowRoot.innerHTML.includes('data-action="cycles"'));
+click('analytics');assert(b.shadowRoot.innerHTML.includes('data-action="cycles" aria-expanded="true"'));
+click('expand');assert(!b.shadowRoot.innerHTML.includes('data-action="analytics"'));assert(b.getCardSize()===2);
+click('expand');assert(b.shadowRoot.innerHTML.includes('Dölj diagnostik och statistik'));assert(calls===0);
+b.setConfig({entity:'climate.test',language:'en',compact_mode:false,show_analytics_summary:false,runtime:{enabled:true,daily_entity:'sensor.runtime'}});
+assert(b.shadowRoot.innerHTML.includes('Show diagnostics and statistics')&&!b.shadowRoot.innerHTML.includes('<span class="analytics-summary">')&&!b.shadowRoot.innerHTML.includes('<ha-card class="compact"'));
+b.setConfig({entity:'climate.test',language:'en',expanded:false,power_entity:'sensor.power'});assert(!b.shadowRoot.innerHTML.includes('data-action="analytics"'));
+b.setConfig({entity:'climate.test',language:'en'});assert(!b.shadowRoot.innerHTML.includes('data-action="analytics"'));
+const display=form.schema.find(x=>x.name==='display_options').schema;
+for(const x of ['compact_mode','show_analytics_default','show_analytics_summary'])assert(display.some(y=>y.name===x));
+console.log('PASS: b9 default controls, grouped analytics, independent expanders, state persistence, size, optional summary and editor, no HA service calls');
+
+// b10: verified Ft, unknown and combined flags, automatic clearing and no control calls.
+const f=new C(), faultId='binary_sensor.lyfco_12k_duo_problem';
+const config={entity:'climate.test',language:'sv',fault_entity:faultId,power_entity:'sensor.power',expanded:false,energy_expanded:true,performance:{enabled:true,inlet_temperature_entity:'sensor.inlet',outlet_temperature_entity:'sensor.outlet',airflow:{high:300}}};
+const update=(state,code)=>{f.hass={...h,states:{...h.states,'sensor.inlet':{state:'15',attributes:{unit_of_measurement:'°C'}},'sensor.outlet':{state:'35',attributes:{unit_of_measurement:'°C'}},[faultId]:{state,attributes:{fault_code:code},last_changed:'2026-12-13T10:07:32.306Z'}}};return f.shadowRoot.innerHTML;};
+f.setConfig(config);
+let fh=update('on',4);assert(fh.includes('sub fault-active')&&fh.includes('Ft – Full vattentank')&&!fh.includes('Kompressordrift (est.)'));assert(f._performanceData('heat',{fan_mode:'high'}).reason==='fault');
+fh=update('on',5);assert(fh.includes('Full vattentank')&&fh.includes('Okänd felflagga 1'));
+fh=update('on',2);assert(fh.includes('Okänt maskinfel')&&!fh.includes('Full vattentank'));
+fh=update('on',null);assert(fh.includes('Fel rapporterat'));
+fh=update('off',0);assert(!fh.includes('sub fault-active')&&fh.includes('Kompressordrift (est.)'));
+fh=update('unavailable',4);assert(!fh.includes('sub fault-active'));
+f.setConfig({...config,expanded:true,show_analytics_default:true});fh=update('on','4');assert(fh.includes('Råkod: 4')&&fh.includes('Töm dräneringstråget')&&fh.includes('Status ändrad'));
+fh=update('off',0);assert(fh.includes('Inga fel')&&!fh.includes('Töm dräneringstråget'));
+f.setConfig({...config,language:'en'});fh=update('on',4);assert(fh.includes('Ft – Water tank full'));
+f.setConfig({...config,fault_entity:'binary_sensor.other_problem'});f.hass={...h,states:{...h.states,'binary_sensor.other_problem':{state:'on',attributes:{fault_code:4}}}};assert(f.shadowRoot.innerHTML.includes('Okänt maskinfel')&&!f.shadowRoot.innerHTML.includes('Full vattentank'));
+assert(calls===0);console.log('PASS: b10 verified Ft, unknown/combined flags, clear, unavailable, collapsed header, diagnostic details, EN and device isolation');
+// b11: toggle net independently, retain period, show only matched data, no service calls.
+const netcard=new C();netcard.setConfig({entity:'climate.test',language:'sv',show_analytics_default:true,performance:{enabled:true,net_entity:'sensor.net'},comparison:{enabled:true,resistive_power_w:1500},comparison_expanded:true,performance_expanded:true});
+const np={seconds:60,observed_seconds:120,gross:2,loss:1,net:1,electricity:0.8,price_seconds:60,matched_net:1,matched_electricity:.8,active_seconds:1800,gas_hours:1/1.2,gas_kg:.1,gas_fan_kwh:.01,lyfco_cost:1.6,direct_cost:2,gas_cost:4};
+const nd={sample:{ts,mode:'heat',net:600,loss:670,flow:100,configured:true,temperatures:true,key:{hose:'single_hose'}},periods:{daily:np,weekly:{...np,net:-1,matched_net:-1}},gas_net_w:1200,started:ts,model_key:{gas_loss:300},archives:[]};
+netcard.hass={states:{'climate.test':{state:'heat',attributes:{}},'sensor.net':{state:String(ts),attributes:{data:nd}}}};
+const nc=(action,value)=>netcard._click({target:{closest:()=>({dataset:{action,value}})}});
+nc('comparison-basis','net');let nh=netcard.shadowRoot.innerHTML;assert(nh.includes('COP netto (est.)')&&nh.includes('Gemensam nettovärme')&&nh.includes('1 200 W')&&nh.includes('0,40 kr')&&nh.includes('50,0 %'));
+nc('comparison-period','weekly');assert(netcard.shadowRoot.innerHTML.includes('Ingen positiv nettovärme i prisintervallen.'));
+nc('comparison-basis','gross');assert(netcard.shadowRoot.innerHTML.includes('Gemensam värmeproduktion'));
+nc('comparison-basis','net');assert(netcard.shadowRoot.innerHTML.includes('Ingen positiv nettovärme i prisintervallen.'));
+netcard.hass={states:{'climate.test':{state:'heat',attributes:{}}}};assert(netcard.shadowRoot.innerHTML.includes('Inväntar luftflöden, temperaturer och giltiga prisintervall.'));
+console.log('PASS: b11 net performance, matched comparison, basis and period toggle, negative net and unavailable data');
+
+// b12: original aggregate, replay snapshot, dynamic colours and initially unknown input_button.
+const rc=new C(), replayId='input_button.climatecentral_lyfco_recalculate';let replayCalls=0;
+const rcfg={entity:'climate.lyfco_12k_duo',language:'sv',show_analytics_default:true,temperature_expanded:true,room_temperature_entity:'sensor.room',performance:{enabled:true,telemetry_entity:'sensor.telemetry',inlet_temperature_entity:'sensor.inlet',outlet_temperature_entity:'sensor.outlet'},comparison:{enabled:true},comparison_expanded:true};
+const rdata={sample:{ts,flows:{low:190,high:300},model:'reference',outdoor:-2.1},comparison:{started:ts,periods:{total:p}},combined_comparison:{started:ts,periods:{total:{...p,heat:9}}},archives:[{model:{name:'reference',flows:{low:190,high:300}},started:ts-60,ended:ts,comparison:{periods:{total:p}}}]};
+const snapshot={created:ts,started:ts-600,ended:ts,config:{supply:{low:240,high:380},exhaust:{low:100,high:150}},counts:{rows:11,gaps:0},gross:{total:{key:'total',seconds:600,observed_seconds:600,heat:6,electricity:3,observed_electricity:3,price_seconds:600,matched_heat:6,lyfco_cost:5,direct_cost:10,gas_cost:18}},net:{total:{key:'total',seconds:600,observed_seconds:600,heat:3,electricity:3,price_seconds:600,matched_heat:3,lyfco_cost:5,direct_cost:5,gas_cost:9}}};
+const rstates={'climate.lyfco_12k_duo':{state:'heat',attributes:{temperature:20,current_temperature:20,fan_mode:'low'}},'sensor.room':{state:'20',attributes:{unit_of_measurement:'°C'}},'sensor.inlet':{state:'15',attributes:{unit_of_measurement:'°C'}},'sensor.outlet':{state:'35',attributes:{unit_of_measurement:'°C'}},'sensor.telemetry':{state:String(ts),attributes:{data:rdata}},'sensor.climatecentral_lyfco_recalculated_history':{state:String(ts),attributes:{data:snapshot}},[replayId]:{state:'unknown',attributes:{}}};
+rc.setConfig(rcfg);rc.hass={states:rstates,themes:{darkMode:true},callService:(domain,service,data)=>{assert(domain==='input_button'&&service==='press'&&data.entity_id===replayId);replayCalls++;}};
+const rclick=(action,value)=>rc._click({target:{closest:()=>({dataset:{action,value}})}});rclick('comparison-period','total');assert(rc.shadowRoot.innerHTML.includes('9,00 kWh'));
+rclick('archive');assert(rc.shadowRoot.innerHTML.includes('Arkiverad värmeekonomi')&&rc.shadowRoot.innerHTML.includes('reference'));
+rclick('replay');assert(rc.shadowRoot.innerHTML.includes('Omräknad historik')&&rc.shadowRoot.innerHTML.includes('6,00 kWh')&&rc.shadowRoot.innerHTML.includes('2,00'));
+rclick('replay-run');assert(replayCalls===1);assert(rc._valueColor(-2.1)!==rc._valueColor(35)&&rc._valueColor(2,'cop')!==rc._valueColor(.8,'cop'));
+rc.setConfig({...rcfg,dynamic_colors:false});assert(rc._valueColor(20)===''&&rc._valueColor(2,'cop')==='');
+assert(display.some(y=>y.name==='dynamic_colors'));console.log('PASS: b12 aggregate original history, archive view, recalculated history, first button press and colour toggle');

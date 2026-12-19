@@ -1,0 +1,111 @@
+stage_migration:
+  fields:
+    confirm:
+      required: true
+      selector:
+        boolean:
+configure_native:
+  name: Configure native shadow telemetry
+  description: Store independent settings and optionally record separate samples. Does not enable device control.
+  fields:
+    confirm:
+      required: true
+      selector:
+        boolean:
+    enabled:
+      required: true
+      selector:
+        boolean:
+    settings:
+      required: false
+      selector:
+        object:
+    generation:
+      required: false
+      selector:
+        text:
+reset_native_filter:
+  name: Reset native filter counter
+  description: Store a new reset timestamp for native estimated fan runtime. Does not reset legacy counters.
+  fields:
+    confirm:
+      required: true
+      selector:
+        boolean:
+activate_scheduler:
+  fields:
+    confirm:
+      required: true
+      selector:
+        boolean:
+    generation:
+      selector:
+        text:
+deactivate_scheduler:
+  fields:
+    confirm:
+      required: true
+      selector:
+        boolean:
+set_timer:
+  name: Set timer
+  description: Replace the local one-shot timer.
+  fields:
+    minutes:
+      required: true
+      selector:
+        number: {min: 1, max: 1440, mode: box, unit_of_measurement: min}
+    mode:
+      required: true
+      selector:
+        select:
+          options: ["off", heat, cool, dry, fan_only, auto, heat_cool]
+cancel_timer:
+  name: Cancel timer
+  description: Cancel the pending timer without changing the climate state.
+save_rule:
+  name: Save weekly rule
+  description: Create or replace a weekly rule. Days are 0 (Monday) through 6 (Sunday).
+  fields:
+    id:
+      selector: {text: {}}
+    time:
+      required: true
+      selector: {text: {}}
+    days:
+      required: true
+      selector: {object: {}}
+    mode:
+      required: true
+      selector:
+        select:
+          options: ["off", heat, cool, dry, fan_only, auto, heat_cool]
+    temperature:
+      selector: {number: {mode: box, min: 5, max: 40, step: 0.5}}
+    fan:
+      selector: {text: {}}
+    preset:
+      selector: {text: {}}
+    enabled:
+      selector: {boolean: {}}
+delete_rule:
+  name: Delete weekly rule
+  fields:
+    id:
+      required: true
+      selector: {text: {}}
+enable_rule:
+  name: Enable or pause weekly rule
+  fields:
+    id:
+      required: true
+      selector: {text: {}}
+    enabled:
+      required: true
+      selector: {boolean: {}}
+set_schedule_enabled:
+  name: Enable or pause all weekly rules
+  fields:
+    enabled:
+      required: true
+      selector: {boolean: {}}

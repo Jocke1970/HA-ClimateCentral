@@ -1,0 +1,26 @@
+# Python / JS tooling
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+node_modules/
+playwright-report/
+test-results/
+.coverage
+# HA local data / credentials / backups
+.storage/
+.env
+.env.*
+secrets.yaml
+*.csv
+*.jsonl
+*.log
+*.zip
+*.tar
+*.tar.gz
+*.bundle
+packages/**/lyfco_12k_duo_daily_*.json
+packages/**/lyfco_12k_duo_field_v1_*.json
+packages/**/lyfco_12k_duo_recalculated*.json
+packages/**/lyfco_12k_duo_replay*.json

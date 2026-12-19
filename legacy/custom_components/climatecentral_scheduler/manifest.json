@@ -1,0 +1,1 @@
+{"domain":"climatecentral_scheduler","name":"ClimateCentral Scheduler","version":"2026.12.0b13","documentation":"https://www.home-assistant.io/integrations/climate/","dependencies":["climate"],"codeowners":[],"iot_class":"local_polling","integration_type":"service"}

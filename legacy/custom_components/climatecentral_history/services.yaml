@@ -1,0 +1,32 @@
+load_period:
+  name: Load calendar period
+  fields:
+    date:
+      required: true
+      selector: {date: {}}
+    view:
+      required: true
+      selector: {select: {options: [week, month]}}
+save_milestone:
+  name: Save milestone
+  fields:
+    id:
+      selector: {text: {}}
+    date:
+      required: true
+      selector: {date: {}}
+    time:
+      description: Optional local time (HH:MM)
+      selector: {text: {}}
+    title:
+      required: true
+      selector: {text: {}}
+    category:
+      required: true
+      selector: {select: {options: [hardware, calibration, maintenance, software, note]}}
+delete_milestone:
+  name: Delete milestone
+  fields:
+    id:
+      required: true
+      selector: {text: {}}

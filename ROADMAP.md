@@ -1,0 +1,63 @@
+# ClimateCentral roadmap
+
+- dev8: numeric COP/EER and live header.
+- dev9: single-domain HACS packaging.
+- dev10: versioned Lovelace resource management.
+- dev11: explicit scheduler migration, exclusive writer, local timer and schedule.
+- dev12: EnergyInsights price integration and Python economics (below).
+- dev13: verified economic history link, interval coverage and month archive guards.
+- b14: approved migration prerelease; verify in real HA before disabling legacy authors or considering main.
+
+## EnergyInsights economics (requested 2026-12-19)
+
+Primary default: sensor.energy_insights_current_gross_price (SEK/kWh).
+Monthly estimate: sensor.energy_insights_monthly_gross_price (SEK/kWh).
+Optional informational sensors: sensor.energy_insights_monthly_net_price,
+sensor.energy_insights_monthly_cost, sensor.energy_insights_monthly_forecast.
+The last two represent the wider EnergyInsights bill, not ClimateCentral device
+energy; do not add them to device drift costs. Never multiply gross by VAT,
+debiteringsandel or fees again. Fixed/demand charges excluded.
+
+- Entity selectors for primary, monthly and explicitly selected alternative
+  gross price; manual gross fallback only when explicitly selected. Unknown,
+  unavailable, stale and incorrect units are missing; zero and negative valid.
+- Python calculates SEK/h = measured W / 1000 * price, direct resistance
+  SEK/h using configured reference watts, direct SEK/kWh = gross price.
+- Gross/net heat COP and sensible/total cooling EER (W/W) remain separate.
+  Unit thermal costs require strictly positive ratio. Gas fuel and blower
+  economics use exactly the same price basis; preserve existing gas assumptions.
+- Report source, timestamp, price type, estimate/actual basis and unmatched
+  coverage. Monthly estimate uses device measured monthly kWh * current month's
+  monthly gross price. Store per-month final prices separately, never
+  recompute completed months using today's price. For spot contracts prioritize
+  matched interval cost; historical thermal cost is matched cost / matched
+  thermal energy. Leave historical records and previously used prices intact.
+- Move current cost calculations out of JS. Native minute records already store
+  price_sek_kwh and native_economy.py matches active heat intervals. Extend the
+  same pipeline for actual consumed energy and cooling without duplicate charges.
+- Inventory: the existing legacy YAML packages still calculate prices and costs;
+  card _costData computes multiplier/addon, COP and gas costs in JS, and
+  _costSection/_analyticsSummary consume them. Native observe() reads one
+  optional electricity_price, import_settings() defaults to Nordpool, and
+  native_economy uses recorded raw prices. Legacy comparison/net/history paths
+  must preserve snapshots and be separately identified; don't overwrite history.
+- Tests: correct source and fallback, missing/zero/negative, units, gross vs net,
+  inactive/defrost, cooling humidity, gas cost, monthly boundaries and price
+  revision, restart, matched intervals, no double markup; JS rendering only.
+
+DEV12 implementation: configurable primary/optional fallback price sources,
+Python live economics, native matched gross price intervals and independent
+monthly estimates archive. Remaining: real HA testing, verify source timing and
+coverage (including quarter-hour tariff transitions), closed-month settlement
+reconciliation if authoritative historical prices become available, and eventual
+retirement of legacy YAML/CSV price paths through verified migration.
+
+- DEV13: quarter-hour provenance, versioned interval policy, monthly
+  archive rollover guard, separate matched cost/coverage and explicit
+  verified legacy/native history link with disjoint ownership windows.
+  No live data or legacy files modified. Remaining: real HA testing,
+  confirm actual EnergyInsights updates around quarter boundaries and
+  tariff changes, compare linked report against original calendar,
+  validate settings and native history before disabling legacy authors,
+  complete legacy calendar/milestone migration and final invoiced
+  settlement if authoritative historical prices are available.

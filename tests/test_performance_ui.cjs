@@ -1,0 +1,12 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const registry={};global.HTMLElement=class{attachShadow(){this.shadowRoot={addEventListener(){},innerHTML:''};}};global.customElements={get:k=>registry[k],define:(k,v)=>registry[k]=v};global.window={};
+vm.runInThisContext(fs.readFileSync(require('path').join(__dirname,'../www/lyfco_12k_duo/climatecentral-card.js'),'utf8'));
+const c=new registry['climatecentral-card'](),ts=Math.floor(Date.now()/1000),id='sensor.climatecentral_lyfco_performance_v2',di='sensor.defrost';let calls=0;
+c.setConfig({entity:'climate.lyfco_12k_duo',language:'sv',expanded:true,show_analytics_default:true,performance:{enabled:true},performance_expanded:true,defrost:{enabled:true,statistics_entity:di}});
+const states={'climate.lyfco_12k_duo':{state:'cool',attributes:{fan_mode:'low',hvac_modes:['off','heat','cool']}},[id]:{state:'ready',attributes:{data:{ts,mode:'cool',reason:'ready',measured:true,gross_sensible_ratio:2.25,net_sensible_ratio:1.75,gross_total_ratio:3.1,net_total_ratio:2.2,supply_m3h:200,exhaust_m3h:100}}},[di]:{state:'normal',attributes:{data:{ts,valid:true,day:{count:2}}}},'input_button.climatecentral_lyfco_recalculate':{state:'unknown'}};
+const hass={states,callService(){calls++}};c.hass=hass;
+let html=c.shadowRoot.innerHTML;assert(html.includes('EER brutto (sensibel)')&&html.includes('2,25')&&html.includes('2 idag'));assert(!html.includes('COP visas endast i värmeläge'));
+states[di].attributes.data.event={start:ts-60};c.hass=hass;assert(c.shadowRoot.innerHTML.includes('Misstänkt avfrostning'));
+states[id].attributes.data={ts,mode:'cool',reason:'awaiting_calibration'};c.hass=hass;assert(c.shadowRoot.innerHTML.includes('Inväntar luftflödeskalibrering'));
+c._click({target:{closest:()=>({dataset:{action:'replay-run'}})}});assert.equal(calls,0);
+console.log('PASS: cooling preview, defrost count and suspect status, calibration placeholder, legacy replay guard');

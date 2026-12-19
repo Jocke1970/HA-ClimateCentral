@@ -1,0 +1,52 @@
+# ClimateCentral b3 — HA package, not Lovelace card config.
+# Runtime estimated from compressor-capable mode and measured power >= 300 W.
+# Sample every 15 seconds; count only intervals with both endpoints active.
+# No backfill of earlier runtime or gaps > 30 s; skip interval at HA start.
+template:
+  - triggers:
+      - trigger: time_pattern
+        seconds: '/15'
+      - trigger: homeassistant
+        event: start
+    sensor:
+      - name: ClimateCentral Lyfco Runtime Total
+        unique_id: climatecentral_lyfco_runtime_total
+        default_entity_id: sensor.climatecentral_lyfco_runtime_total
+        device_class: duration
+        unit_of_measurement: s
+        state_class: total_increasing
+        icon: mdi:timer-outline
+        state: >-
+          {% set p = states('sensor.lyfco_12k_duo_power') | float(none) %}
+          {% set unit = state_attr('sensor.lyfco_12k_duo_power', 'unit_of_measurement') %}
+          {% set watts = p * 1000 if p is not none and unit == 'kW' else p if unit == 'W' else none %}
+          {% set active = states('climate.lyfco_12k_duo') in ['heat','cool','dry'] and watts is not none and watts >= 300 %}
+          {% set stamp = as_timestamp(now()) | int %}
+          {% set elapsed = stamp - (this.attributes.get('sample_timestamp', 0) | int(0)) %}
+          {% set previous = this.state | int(0) %}
+          {% if trigger.platform == 'time_pattern' and active and this.attributes.get('sample_active', false) == true and 0 < elapsed <= 30 %}
+            {{ previous + elapsed }}
+          {% else %}
+            {{ previous }}
+          {% endif %}
+        attributes:
+          sample_timestamp: '{{ as_timestamp(now()) | int }}'
+          sample_active: >-
+            {% set p = states('sensor.lyfco_12k_duo_power') | float(none) %}
+            {% set unit = state_attr('sensor.lyfco_12k_duo_power', 'unit_of_measurement') %}
+            {% set watts = p * 1000 if p is not none and unit == 'kW' else p if unit == 'W' else none %}
+            {{ states('climate.lyfco_12k_duo') in ['heat','cool','dry'] and watts is not none and watts >= 300 }}
+
+utility_meter:
+  climatecentral_lyfco_runtime_daily:
+    source: sensor.climatecentral_lyfco_runtime_total
+    cycle: daily
+    periodically_resetting: false
+  climatecentral_lyfco_runtime_weekly:
+    source: sensor.climatecentral_lyfco_runtime_total
+    cycle: weekly
+    periodically_resetting: false
+  climatecentral_lyfco_runtime_monthly:
+    source: sensor.climatecentral_lyfco_runtime_total
+    cycle: monthly
+    periodically_resetting: false

@@ -1,0 +1,8 @@
+# ClimateCentral b13 — local HA timer and weekly scheduler.
+climatecentral_scheduler:
+  entity: climate.lyfco_12k_duo
+  fault_entity: binary_sensor.lyfco_12k_duo_problem
+  allowed_fan_modes: [low, high]
+  missed_schedule_seconds: 60
+  missed_start_seconds: 60
+  missed_stop_seconds: 300

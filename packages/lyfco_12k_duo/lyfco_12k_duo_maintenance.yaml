@@ -1,0 +1,67 @@
+# b8 — estimated fan runtime and manual filter reset. No AC commands.
+input_button:
+  climatecentral_lyfco_filter_reset:
+    name: ClimateCentral Lyfco filter reset
+    icon: mdi:air-filter
+input_text:
+  climatecentral_lyfco_outdoor_entity:
+    name: ClimateCentral Lyfco outdoor temperature entity
+    max: 100
+input_number:
+  climatecentral_lyfco_filter_limit:
+    name: ClimateCentral Lyfco filter interval
+    min: 10
+    max: 500
+    step: 5
+    initial: 100
+    unit_of_measurement: h
+    mode: box
+template:
+  - triggers:
+      - trigger: time_pattern
+        seconds: '/15'
+      - trigger: homeassistant
+        event: start
+      - trigger: state
+        entity_id: input_button.climatecentral_lyfco_filter_reset
+        not_from:
+          - unknown
+          - unavailable
+        not_to:
+          - unknown
+          - unavailable
+    actions:
+      - variables:
+          stamp: '{{ as_timestamp(now()) | int }}'
+          fan: |-
+            {% set p = states('sensor.lyfco_12k_duo_power')|float(none) %}
+            {% set u = state_attr('sensor.lyfco_12k_duo_power','unit_of_measurement') %}
+            {% set w = p*1000 if p is not none and u == 'kW' else p if u == 'W' else none %}
+            {% set m = states('climate.lyfco_12k_duo') %}
+            {{ w >= 25 if w is not none and w >= 0 and m in ['heat','cool','dry','fan_only'] else false if m == 'off' else none }}
+      - variables:
+          result: |-
+            {% set old = state_attr('sensor.climatecentral_lyfco_filter','data') or {} %}
+            {% set dt = stamp-old.get('ts',0) %}
+            {% set reset = trigger.platform == 'state' %}
+            {% set add = dt if trigger.platform == 'time_pattern' and 0 < dt <= 30 and fan == true and old.get('fan') == true else 0 %}
+            {% set seconds=0 if reset else old.get('seconds',0)+add %}
+            {% set since=stamp if reset else old.get('reset_at',stamp) %}
+            {% set limit=states('input_number.climatecentral_lyfco_filter_limit')|float(100) %}
+            {{ dict(ts=stamp,fan=fan,seconds=seconds,reset_at=since,since=since,limit_hours=limit,percent=100*seconds/(limit*3600),calendar_due=stamp-since>=14*86400,status='due' if seconds>=limit*3600 else 'warning' if seconds>=0.8*limit*3600 else 'ok') }}
+    sensor:
+      - name: ClimateCentral Lyfco Filter
+        unique_id: climatecentral_lyfco_filter
+        default_entity_id: sensor.climatecentral_lyfco_filter
+        unit_of_measurement: h
+        device_class: duration
+        state_class: measurement
+        state: '{{ (result.seconds/3600)|round(3) }}'
+        attributes:
+          data: '{{ result }}'
+  - binary_sensor:
+      - name: ClimateCentral Lyfco Filter Due
+        unique_id: climatecentral_lyfco_filter_due
+        default_entity_id: binary_sensor.climatecentral_lyfco_filter_due
+        availability: "{{ states('sensor.climatecentral_lyfco_filter')|float(none) is not none }}"
+        state: "{{ states('sensor.climatecentral_lyfco_filter')|float(0) >= states('input_number.climatecentral_lyfco_filter_limit')|float(100) }}"

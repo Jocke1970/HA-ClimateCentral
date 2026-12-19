@@ -1,0 +1,68 @@
+# Read-only replay of CSV samples. Manual run, independent of the live and archived estimates.
+input_button:
+  climatecentral_lyfco_recalculate:
+    name: ClimateCentral Lyfco Recalculate history
+    icon: mdi:calculator-variant-outline
+shell_command:
+  climatecentral_lyfco_recalculate: 'python3 /config/packages/lyfco_12k_duo/lyfco_history_replay.py {{ payload }}'
+automation:
+  - id: climatecentral_lyfco_recalculate_history
+    alias: ClimateCentral Lyfco Recalculate history
+    triggers:
+      - trigger: state
+        entity_id: input_button.climatecentral_lyfco_recalculate
+    conditions:
+      - condition: template
+        value_template: "{{ trigger.from_state is not none and trigger.to_state is not none and trigger.to_state.state not in ['unknown','unavailable'] }}"
+    actions:
+      - action: shell_command.climatecentral_lyfco_recalculate
+        data:
+          payload: >-
+            {% set p='input_number.climatecentral_lyfco_' %}
+            {{ dict(supply=dict(low=states(p~'supply_low')|float(none),high=states(p~'supply_high')|float(none)),exhaust=dict(low=states(p~'exhaust_low')|float(none),high=states(p~'exhaust_high')|float(none)),hose=states('input_select.climatecentral_lyfco_hose_mode'),gas_loss=states(p~'gas_vent_loss')|float(none),gas_efficiency=states(p~'gas_efficiency')|float(none)) | to_json | base64_encode }}
+        response_variable: reply
+      - choose:
+          - conditions: '{{ reply.returncode == 0 }}'
+            sequence:
+              - event: climatecentral_lyfco_replay_ready
+                event_data:
+                  data: '{{ reply.stdout | from_json }}'
+        default:
+          - action: persistent_notification.create
+            data:
+              notification_id: climatecentral_lyfco_replay_failed
+              title: ClimateCentral – historical recalculation
+              message: 'Recalculation failed. Check both measured supply flows, original single-hose configuration and HA logs. Previous results preserved.'
+    mode: single
+template:
+  - triggers:
+      - trigger: event
+        event_type: climatecentral_lyfco_replay_ready
+    sensor:
+      - name: ClimateCentral Lyfco Recalculated History
+        unique_id: climatecentral_lyfco_recalculated_history
+        default_entity_id: sensor.climatecentral_lyfco_recalculated_history
+        icon: mdi:calculator-variant
+        state: '{{ trigger.event.data.data.created }}'
+        attributes:
+          data: '{{ trigger.event.data.data }}'
+  - sensor:
+      - name: ClimateCentral Lyfco Outdoor Calibration
+        unique_id: climatecentral_lyfco_outdoor_calibration
+        default_entity_id: sensor.climatecentral_lyfco_outdoor_calibration
+        unit_of_measurement: '°C'
+        device_class: temperature
+        availability: >-
+          {% set id=states('input_text.climatecentral_lyfco_outdoor_entity') %}
+          {{ id.startswith('sensor.') and states(id)|float(none) is not none and state_attr(id,'unit_of_measurement') in ['°C','°F'] }}
+        state: >-
+          {% set id=states('input_text.climatecentral_lyfco_outdoor_entity') %}
+          {% set v=states(id)|float(none) if id.startswith('sensor.') else none %}
+          {{ (v-32)*5/9 if v is not none and state_attr(id,'unit_of_measurement')=='°F' else v }}
+    binary_sensor:
+      - name: ClimateCentral Lyfco Outdoor Valid
+        unique_id: climatecentral_lyfco_outdoor_valid
+        default_entity_id: binary_sensor.climatecentral_lyfco_outdoor_valid
+        state: >-
+          {% set id=states('input_text.climatecentral_lyfco_outdoor_entity') %}
+          {{ id.startswith('sensor.') and states(id)|float(none) is not none and state_attr(id,'unit_of_measurement') in ['°C','°F'] }}

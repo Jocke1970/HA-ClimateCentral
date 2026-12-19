@@ -1,0 +1,13 @@
+{
+  "domain": "climatecentral_performance",
+  "name": "ClimateCentral Performance",
+  "version": "2026.12.0b14.dev3",
+  "documentation": "https://www.home-assistant.io/",
+  "dependencies": [
+    "climatecentral_history"
+  ],
+  "codeowners": [],
+  "requirements": [],
+  "iot_class": "local_push",
+  "integration_type": "service"
+}

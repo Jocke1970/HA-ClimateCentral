@@ -1,0 +1,59 @@
+# Experimental read-only heuristic. No AC control or confirmed defrost signal.
+template:
+  - triggers:
+      - trigger: state
+        entity_id: sensor.climatecentral_lyfco_telemetry
+        to: null
+    actions:
+      - variables:
+          s: "{{ state_attr('sensor.climatecentral_lyfco_telemetry','data').get('sample',{}) if state_attr('sensor.climatecentral_lyfco_telemetry','data') else {} }}"
+          stamp: "{{ s.get('ts',0) }}"
+      - variables:
+          result: |-
+            {% set old = state_attr('sensor.climatecentral_lyfco_defrost','data') or {} %}
+            {% set prev = old.get('sample',{}) %}
+            {% set dt = stamp-prev.get('ts',0) %}
+            {% set valid = s.get('mode') == 'heat' and s.get('fan') in ['low','high'] and s.get('watts') is not none and s.watts >= 0 and s.get('outlet') is not none and s.get('internal') is not none and s.get('delta') is not none %}
+            {% set continuous = valid and not s.get('boot',false) and 0 < dt <= 90 and prev.get('mode') == 'heat' and prev.get('fan') == s.fan and prev.get('watts') is not none and prev.watts >= 0 %}
+            {% set day = now().strftime('%Y-%m-%d') %}
+            {% set dayold = old.get('day',{}) if old.get('day',{}).get('key') == day else {} %}
+            {% set ns = namespace(base=old.get('base',{}), event=old.get('event',{}), last=old.get('last',{}), count=dayold.get('count',0), seconds=dayold.get('seconds',0), energy=dayold.get('energy',0), total=old.get('total',0), total_seconds=old.get('total_seconds',0), total_energy=old.get('total_energy',0)) %}
+            {% if not continuous %}
+              {% set ns.base={} %}{% set ns.event={} %}
+            {% elif ns.event %}
+              {% set age=stamp-ns.event.start %}
+              {% set e=ns.event.energy+(prev.watts+s.watts)*dt/7200000 %}
+              {% set powered=ns.event.powered or (s.watts>=300 and s.delta<12) %}
+              {% set recovered=s.watts>=300 and s.delta>=12 and s.outlet>=ns.event.outlet-4 and s.internal>=ns.event.internal-3 %}
+              {% set n=ns.event.recovery+1 if recovered else 0 %}
+              {% if age>900 %}
+                {% set ns.event={} %}{% set ns.base={} %}
+              {% elif n>=2 %}
+                {% if powered and age>=120 %}
+                  {% set ns.last=dict(ts=stamp,seconds=age,energy=e) %}
+                  {% set ns.count=ns.count+1 %}{% set ns.seconds=ns.seconds+age %}{% set ns.energy=ns.energy+e %}
+                  {% set ns.total=ns.total+1 %}{% set ns.total_seconds=ns.total_seconds+age %}{% set ns.total_energy=ns.total_energy+e %}
+                {% endif %}
+                {% set ns.event={} %}{% set ns.base=dict(ts=stamp,outlet=s.outlet,internal=s.internal,delta=s.delta) %}
+              {% else %}
+                {% set ns.event=dict(ns.event,energy=e,powered=powered,recovery=n) %}
+              {% endif %}
+            {% else %}
+              {% if ns.base and stamp-ns.base.ts<=600 and ns.base.outlet-s.outlet>=5 and ns.base.internal-s.internal>=2 and ns.base.delta-s.delta>=5 %}
+                {% set ns.event=dict(start=prev.ts,outlet=ns.base.outlet,internal=ns.base.internal,energy=(prev.watts+s.watts)*dt/7200000,powered=s.watts>=300,recovery=0) %}
+                {% set ns.base={} %}
+              {% elif s.watts>=300 and s.delta>=12 and (not ns.base or stamp-ns.base.ts>600 or s.outlet>=ns.base.outlet-1 and s.internal>=ns.base.internal-1) %}
+                {% set ns.base=dict(ts=stamp,outlet=s.outlet,internal=s.internal,delta=s.delta) %}
+              {% elif ns.base and stamp-ns.base.ts>600 %}
+                {% set ns.base={} %}
+              {% endif %}
+            {% endif %}
+            {{ dict(ts=stamp,sample=s,base=ns.base,event=ns.event,last=ns.last,day=dict(key=day,count=ns.count,seconds=ns.seconds,energy=ns.energy),total=ns.total,total_seconds=ns.total_seconds,total_energy=ns.total_energy,valid=valid) }}
+    sensor:
+      - name: ClimateCentral Lyfco Defrost
+        unique_id: climatecentral_lyfco_defrost
+        default_entity_id: sensor.climatecentral_lyfco_defrost
+        state: "{{ 'unknown' if not result.valid else 'suspected' if result.event else 'normal' }}"
+        icon: mdi:snowflake-melt
+        attributes:
+          data: '{{ result }}'

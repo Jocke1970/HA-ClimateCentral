@@ -1,0 +1,15 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const registry={};global.HTMLElement=class{attachShadow(){this.shadowRoot={addEventListener(){},innerHTML:''};}};global.customElements={get:k=>registry[k],define:(k,v)=>registry[k]=v};global.window={};
+vm.runInThisContext(fs.readFileSync(require('path').join(__dirname,'../www/lyfco_12k_duo/climatecentral-card.js'),'utf8'));
+const c=new registry['climatecentral-card'](),id='sensor.climatecentral_lyfco_calendar',ts=Math.floor(Date.now()/1000),date='2026-12-15';
+c.setConfig({entity:'climate.lyfco_12k_duo',language:'sv',expanded:true,show_analytics_default:true,performance:{enabled:true},performance_expanded:true});
+const orig={observed_seconds:3600,electricity:1,cost:2,cost_seconds:3600,heat:2,heat_seconds:3600,heat_electricity:1,cop:2,heat_matched_seconds:3600,heat_cost:2,gas_cost:6,direct_cost:4,gas_saving:4,direct_saving:2};
+const field={seconds:3600,electricity:1,heat:3,cop:3,matched_seconds:3600,cost:2,gas_cost:9,direct_cost:6,gas_saving:7,direct_saving:4};
+const net={...field,heat:-1,cop:-1,gas_cost:0,direct_cost:0,gas_saving:-2,direct_saving:-2};
+const cmp={seconds:3600,mean_w:123,duty:.2,room_inlet:2,outdoor:5};
+const s={state:'ready',attributes:{data:{view:'month',start:'2026-12-01',end:'2027-01-01',generated:'2026-12-15T23:00:00+01:00',days:{[date]:orig},total:orig,field:{days:{[date]:{gross:field,net}},total:{gross:field,net},comparison_24h:{before:cmp,after:cmp}}},milestones:[{id:'one',date,time:'21:00',title:'XPS',category:'hardware'}]}};
+c.hass={states:{'climate.lyfco_12k_duo':{state:'heat',attributes:{fan_mode:'low',hvac_modes:['off','heat','cool']}},[id]:s}};
+c._calendarOpen=true;c._render();let html=c.shadowRoot.innerHTML;assert(html.includes('Field netto')&&html.includes('Field V1')&&html.includes('21:00 · XPS')&&html.includes('24 h före / efter'));
+c._calendarBasis='net';c._render();html=c.shadowRoot.innerHTML;assert(html.includes('−1 kWh')&&html.includes('−2 kr'));
+c._calendarBasis='original';c._render();assert(c.shadowRoot.innerHTML.includes('Ursprunglig modell, brutto'));
+console.log('PASS: Field gross/net, original, milestone time, comparison and signed negative net');
