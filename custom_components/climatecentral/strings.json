@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "ClimateCentral",
-        "description": "Select your climate device and fault sensor. DEV13 starts in preview mode. Scheduler commands require explicit verified activation. Opt in to legacy history only for the existing Lyfco installation. The bundled card is registered automatically in storage mode.",
+        "description": "Select your climate device and fault sensor. This beta starts in preview mode. Scheduler commands require explicit verified activation. Opt in to legacy history only for the existing Lyfco installation. The bundled card is registered automatically in storage mode.",
         "data": {
           "entity": "Climate device",
           "fault_entity": "Fault sensor",

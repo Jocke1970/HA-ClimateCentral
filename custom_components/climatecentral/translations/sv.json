@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "ClimateCentral",
-        "description": "Välj klimatenhet och felsensor. DEV13 startar i förhandsvisningsläge. Schemaläggaren kräver uttrycklig verifierad aktivering. Aktivera äldre historik endast för den befintliga Lyfco-installationen. Det medföljande kortet registreras automatiskt i lagringsläge.",
+        "description": "Välj klimatenhet och felsensor. Betaversionen startar i förhandsvisningsläge. Schemaläggaren kräver uttrycklig verifierad aktivering. Aktivera äldre historik endast för den befintliga Lyfco-installationen. Det medföljande kortet registreras automatiskt i lagringsläge.",
         "data": {
           "entity": "Klimatenhet",
           "fault_entity": "Felsensor",

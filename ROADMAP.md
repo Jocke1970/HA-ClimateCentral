@@ -5,7 +5,8 @@
 - dev10: versioned Lovelace resource management.
 - dev11: explicit scheduler migration, exclusive writer, local timer and schedule.
 - dev12: EnergyInsights price integration and Python economics (below).
-- Next: final legacy-history linking and migration verification, release checks, beta on separate approval, real HA validation, then main.
+- dev13: verified economic history link, interval coverage and month archive guards.
+- b14: approved migration prerelease; verify in real HA before disabling legacy authors or considering main.
 
 ## EnergyInsights economics (requested 2026-12-19)
 

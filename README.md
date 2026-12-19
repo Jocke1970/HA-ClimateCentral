@@ -2,7 +2,22 @@
 
 Home Assistant climate control, performance analysis and energy economics.
 
-## Development status
+## 2026.12.0b14 – migration beta
+
+This is a prerelease for practical Home Assistant verification. It packages the
+single-domain integration and bundled Lovelace card, numeric COP/EER sensors,
+opt-in native telemetry, connectivity and scheduler handover, EnergyInsights
+gross prices, quarter-hour price matching and verified historical linkage.
+
+**Keep the existing YAML packages and legacy components installed.** The
+integration initially operates in preview mode. No historical writer or
+scheduler is automatically retired. Do not remove any legacy files or temporary
+COP/EER helpers before verifying their replacements.
+
+See [b14 installation and migration checklist](docs/B14-migration.md) before
+installing. The installation can be reversed without deleting telemetry.
+
+## Development history
 
 **2026.12.0b14-dev11** adds explicit native scheduler ownership transfer,
 verified snapshot import, durable execution reservations and local timer/rule
@@ -62,7 +77,7 @@ node --check www/lyfco_12k_duo/climatecentral-card.js
 
 The unified integration has a config flow and a separate native recorder. Finish moving remaining package-dependent features and installation-specific mappings into the unified integration. Implement idempotent migration of existing scheduler rules, timer deadlines, field profiles, telemetry and archives, retaining original data and providing rollback. Register the bundled Lovelace resource without duplicates; test coexistence and removal of legacy components explicitly. Keep both Swedish and English text consistent. A mock browser test does not replace validation in a real Home Assistant installation.
 
-Until that work is complete, the repository is the source of truth for development, not an automatic HACS installer.
+The b14 prerelease is installable via HACS, but is not an automatic migration of legacy configuration.
 
 ### DEV12 – EnergyInsights electricity prices
 

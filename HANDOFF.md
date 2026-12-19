@@ -1,5 +1,8 @@
 # Development handoff
 
+Current authorized release candidate: 2026.12.0b14, prerelease on beta only.
+Main remains unchanged. See docs/B14-migration.md. Live HA verification is pending.
+
 Current scope: dev11 scheduler handover. No beta or main publication authorized.
 No live HA changes have been performed. Activation requires explicit admin
 action after disabling legacy scheduler and verifying a fresh generation.
