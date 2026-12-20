@@ -29,3 +29,44 @@ jobs:
         run: |
           node --check www/lyfco_12k_duo/climatecentral-card.js
           for test in tests/*.cjs; do node "$test" || exit 1; done
+  publish_approved_beta:
+    # A routine push or pull request can never publish. Only an explicitly
+    # authorized beta merge with the exact release subject may activate this.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/beta' && startsWith(github.event.head_commit.message, 'Publish approved beta ')
+    needs: regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: climatecentral-beta-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate release activation and publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTIVATION: ${{ github.event.head_commit.message }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(python -c 'import json; print(json.load(open("custom_components/climatecentral/manifest.json"))["version"])')"
+          [[ "$version" =~ ^[0-9]{4}\.[0-9]{1,2}\.[0-9]+b[0-9]+$ ]]
+          [[ "${ACTIVATION%%$'\n'*}" == "Publish approved beta $version" ]]
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          [[ "$(git ls-remote origin refs/heads/beta | cut -f1)" == "$GITHUB_SHA" ]]
+          existing="$(git ls-remote --tags origin "refs/tags/$version")"
+          if [[ -n "$existing" ]]; then
+            echo "Tag already exists; refusing to replace or republish it." >&2
+            exit 1
+          fi
+          gh release create "$version" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "ClimateCentral $version" \
+            --prerelease --latest=false \
+            --notes "Migration/testing beta. Includes the unified ClimateCentral integration, bundled card, native telemetry, COP/EER, local scheduler handover and EnergyInsights economics. Keep legacy packages and backups until replacement functions are verified in Home Assistant. See the repository's docs/B14-migration.md and README for installation and rollback."
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$version" --jq .sha)" == "$GITHUB_SHA" ]]
+          gh release view "$version" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,tagName,url |
+            jq -e --arg version "$version" '.isDraft == false and .isPrerelease == true and .tagName == $version'
+          gh release view "$version" --repo "$GITHUB_REPOSITORY" --json url --jq .url
