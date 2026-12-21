@@ -61,3 +61,29 @@ retirement of legacy YAML/CSV price paths through verified migration.
   validate settings and native history before disabling legacy authors,
   complete legacy calendar/milestone migration and final invoiced
   settlement if authoritative historical prices are available.
+
+## b15 backlog — automatic connection recovery (requested 2026-12-21)
+
+- [ ] Optional, disabled-by-default Python Wi-Fi recovery via explicitly configured
+  independent mains switch and power sensor. Trigger only after sustained confirmed
+  climate disconnection (proposed 5 min), never merely unknown state or a fault code.
+- [ ] Observe actual power independently of climate connectivity; persist last
+  detected compressor start/stop and elapsed idle time. Wait for a naturally
+  completed cycle and confirmed standby with sufficiently fresh valid power;
+  never interrupt compressor or fan operation, act on stale readings, or energize
+  an intentionally switched-off appliance. Require the switch to be reachable and
+  on, and distinguish confirmed standby from missing/unchanged telemetry.
+- [ ] Require suitable switching hardware and verified model-specific restart
+  protection before activation. Configurable mains-off time: proposed conservative
+  default 3 min; 60 s optional only after sufficient verified compressor rest and
+  verified restart protection. Verify switch off/on transitions; wait up to 5 min
+  for reconnection, with no unsolicited HVAC command or mode restoration.
+- [ ] Persist recovery phase/deadlines, attempts and outcomes; reconcile HA restart
+  conservatively, respect manual overrides and avoid conflicting scheduler commands.
+  Proposed cooldown 60 min, max 3 attempts per local day. Stop/notify on failure
+  or ambiguous state, no retry loop. Never switch when relay unavailable.
+- [ ] Diagnostics and compact card presentation (Python calculates; JS presents):
+  recovery enabled, waiting reason, last compressor stop, last recovery, attempts,
+  successes/failures, and connection status. Regression tests for disconnection,
+  spontaneous reconnect, active/stale meter, switch loss, manual off, restart,
+  limits, and successful/failed recovery; real HA verification before beta.
