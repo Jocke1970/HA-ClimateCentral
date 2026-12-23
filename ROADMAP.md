@@ -87,3 +87,20 @@ retirement of legacy YAML/CSV price paths through verified migration.
   successes/failures, and connection status. Regression tests for disconnection,
   spontaneous reconnect, active/stale meter, switch loss, manual off, restart,
   limits, and successful/failed recovery; real HA verification before beta.
+
+## b15 backlog — problem notifications (requested 2026-12-23)
+
+- [ ] Optional configurable HA notifications, independent of automatic recovery;
+  support HA persistent notifications and an explicitly selected notify destination
+  (e.g. HA Companion mobile app). Disabled until explicitly configured.
+- [ ] Notify on a confirmed device fault (incl. known FT/full tank code), sustained
+  loss of climate connectivity, unavailable mains switch when recovery is needed,
+  or failed/blocked recovery. Distinguish communication loss from device faults
+  and stale/unknown data; do not treat normal standby as a problem.
+- [ ] Include device name, time, fault code or diagnostic reason, current/last known
+  operating status with freshness, and recovery outcome when applicable. Optional
+  recovery notification when contact returns or a confirmed fault clears.
+- [ ] Deduplicate per incident, debounce transient disconnects, persist incident
+  state/cooldown across HA restarts, and avoid repeated notifications on every poll.
+  Test fault/clear, disconnect/reconnect, recovery success/failure, notification
+  service failure and restart. Notification failures must not trigger power cycling.
