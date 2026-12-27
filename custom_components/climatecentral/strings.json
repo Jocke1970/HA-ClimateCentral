@@ -137,7 +137,15 @@
           "price_contract": "Electricity tariff",
           "reference_watts": "Reference heater (W)",
           "history_generation": "Verified history generation (optional)",
-          "history_cutover": "History cutover (ISO with offset)"
+          "history_cutover": "History cutover (ISO with offset)",
+          "recovery_enabled": "Enable automatic Wi-Fi recovery",
+          "recovery_hardware_verified": "Verified relay suitability and safe restart/off time",
+          "recovery_switch": "Independent mains switch",
+          "recovery_power": "Independent power meter",
+          "recovery_off_seconds": "Off time (seconds; default 180)",
+          "notify_enabled": "Enable problem notifications",
+          "notify_service": "Optional notify service (notify.mobile_app_...)",
+          "notify_resolved": "Notify when resolved"
         },
         "data_description": {
           "history_generation": "SHA-256 from stage_migration. Both history fields are required for linking.",

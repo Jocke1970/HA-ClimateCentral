@@ -82,12 +82,19 @@ def operation_preview(states, config, now):
     meter_id = config.get("power_entity") or ("sensor.lyfco_12k_duo_power" if legacy else None)
     meter = states.get(meter_id) if meter_id else None
     watts = None
+    last_watts = None
+    age = None
+    meter_status = "missing" if meter is None else meter.state if meter.state in ("unknown", "unavailable") else "invalid"
     if meter and meter.state not in ("unknown", "unavailable"):
         value = bounded(meter.state, 0, 100000)
         stamp = getattr(meter, "last_reported", None) or getattr(meter, "last_updated", None)
         unit = meter.attributes.get("unit_of_measurement")
-        if value is not None and stamp and -30 <= (now-stamp).total_seconds() <= 180 and unit in ("W", "kW"):
-            watts = value * (1000 if unit == "kW" else 1)
+        age = (now-stamp).total_seconds() if stamp else None
+        if value is not None and unit in ("W", "kW"):
+            last_watts = value * (1000 if unit == "kW" else 1)
+            meter_status = "fresh" if age is not None and -30 <= age <= 180 else "stale"
+            if meter_status == "fresh":
+                watts = last_watts
     threshold = bounded(config.get("compressor_threshold"), 100, 2000) or 300
     code = fault.attributes.get("fault_code") if fault else None
     if connection != "connected":
@@ -116,7 +123,7 @@ def operation_preview(states, config, now):
     return activity, {"target": config["entity"], "connectivity": connection,
         "mode": climate.state if connection == "connected" else None,
         "fault_status": fault_status, "fault_code": code if connection == "connected" else None,
-        "power_entity": meter_id, "watts": watts, "compressor_est": active,
+        "power_entity": meter_id, "watts": watts, "meter_diagnostics": {"status": meter_status, "age_seconds": age, "last_watts": last_watts}, "compressor_est": active,
         "threshold_w": threshold, "energy_today_kwh": energy("energy_daily_entity", "sensor.lyfco_12k_duo_energy_daily"),
         "energy_month_kwh": energy("energy_monthly_entity", "sensor.lyfco_12k_duo_energy_monthly"),
         "basis": "external_meter", "read_only": True}

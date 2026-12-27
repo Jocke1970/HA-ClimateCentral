@@ -61,3 +61,61 @@ retirement of legacy YAML/CSV price paths through verified migration.
   validate settings and native history before disabling legacy authors,
   complete legacy calendar/milestone migration and final invoiced
   settlement if authoritative historical prices are available.
+
+## b15 backlog — automatic connection recovery (requested 2026-12-21)
+
+- [ ] Optional, disabled-by-default Python Wi-Fi recovery via explicitly configured
+  independent mains switch and power sensor. Trigger only after sustained confirmed
+  climate disconnection (proposed 5 min), never merely unknown state or a fault code.
+- [ ] Observe actual power independently of climate connectivity; persist last
+  detected compressor start/stop and elapsed idle time. Wait for a naturally
+  completed cycle and confirmed standby with sufficiently fresh valid power;
+  never interrupt compressor or fan operation, act on stale readings, or energize
+  an intentionally switched-off appliance. Require the switch to be reachable and
+  on, and distinguish confirmed standby from missing/unchanged telemetry.
+- [ ] Require suitable switching hardware and verified model-specific restart
+  protection before activation. Configurable mains-off time: proposed conservative
+  default 3 min; 60 s optional only after sufficient verified compressor rest and
+  verified restart protection. Verify switch off/on transitions; wait up to 5 min
+  for reconnection, with no unsolicited HVAC command or mode restoration.
+- [ ] Persist recovery phase/deadlines, attempts and outcomes; reconcile HA restart
+  conservatively, respect manual overrides and avoid conflicting scheduler commands.
+  Proposed cooldown 60 min, max 3 attempts per local day. Stop/notify on failure
+  or ambiguous state, no retry loop. Never switch when relay unavailable.
+- [ ] Diagnostics and compact card presentation (Python calculates; JS presents):
+  recovery enabled, waiting reason, last compressor stop, last recovery, attempts,
+  successes/failures, and connection status. Regression tests for disconnection,
+  spontaneous reconnect, active/stale meter, switch loss, manual off, restart,
+  limits, and successful/failed recovery; real HA verification before beta.
+
+## b15 backlog — problem notifications (requested 2026-12-23)
+
+- [ ] Optional configurable HA notifications, independent of automatic recovery;
+  support HA persistent notifications and an explicitly selected notify destination
+  (e.g. HA Companion mobile app). Disabled until explicitly configured.
+- [ ] Notify on a confirmed device fault (incl. known FT/full tank code), sustained
+  loss of climate connectivity, unavailable mains switch when recovery is needed,
+  or failed/blocked recovery. Distinguish communication loss from device faults
+  and stale/unknown data; do not treat normal standby as a problem.
+- [ ] Include device name, time, fault code or diagnostic reason, current/last known
+  operating status with freshness, and recovery outcome when applicable. Optional
+  recovery notification when contact returns or a confirmed fault clears.
+- [ ] Deduplicate per incident, debounce transient disconnects, persist incident
+  state/cooldown across HA restarts, and avoid repeated notifications on every poll.
+  Test fault/clear, disconnect/reconnect, recovery success/failure, notification
+  service failure and restart. Notification failures must not trigger power cycling.
+
+### b15 development implementation
+
+- [x] Economy labels, observed-period separation, missing cooling suppression,
+  and source freshness diagnostics (no relaxation of historical validity).
+- [x] Opt-in notifications with persistent incident deduplication and optional
+  notify service; FT, confirmed disconnect and blocked/failed recovery.
+- [x] Guarded recovery state machine, independently chosen relay/meter, durable
+  command reservations, observed compressor transitions, bounded attempts,
+  conservative restart/manual override behavior and card status.
+- [ ] Verify on the physical installation with notifications first, then confirm
+  power reports/standby, switch ratings, compressor rest and restart protection.
+  Schedule coexistence is intentionally blocked in this candidate; evaluate
+  integrated ownership later. Polling cannot establish continuous physical
+  operation between samples. No beta promotion without explicit approval.

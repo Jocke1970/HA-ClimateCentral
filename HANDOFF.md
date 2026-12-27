@@ -41,3 +41,18 @@ daily and period totals; legacy calendar navigation is still retained.
 Test unknown/negative/zero price, price model mismatch, tariff window/DST,
 restart, month rollover, overlapping data and generation tampering.
 Real HA verification and explicit beta approval remain required.
+
+### b15 – development candidate
+New recovery.py owns only explicitly enabled recovery and notifications.
+Operation preview attrs: meter_diagnostics and recovery; native sample:
+source_diagnostics. Existing numeric sensors and history remain unchanged.
+Default recovery/notifications off. Five minute disconnect debounce, 90 s
+power freshness, 180 s observed <=20 W standby, 180 s mains-off, 300 s reconnect
+limit, at most three attempts/day and one per outage, minimum one hour apart.
+Require verified hardware and restart behavior; blocked if a scheduler owns
+control. Switch command reservations saved before dispatch; interrupted or
+ambiguous attempt stops with manual-check outcome (may leave mains off).
+No HVAC mode restoration. Notifications independently opt in; optional
+notify.* service and resolved notification. Test simulator first; practical
+HA check required before enabling recovery. Do not delete legacy data or
+publish beta without separate approval.

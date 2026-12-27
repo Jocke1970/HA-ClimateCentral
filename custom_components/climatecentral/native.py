@@ -161,6 +161,16 @@ def observe(states, target, fault_entity, settings, now, connection, temperature
               "boot": False, "config_ready": settings["model"] in ("assumed", "reference") or pair_ready(settings["heat_supply"]),
               "connection_epoch": connection.get("connected_since") if connected else None}
     sample.update({k: reading(states,sources.get(k),"temperature",now,180 if k in ("inlet","outlet") else 900) for k in TEMP_KEYS})
+    sample["source_diagnostics"] = {}
+    for key in ("power", *TEMP_KEYS):
+        source = sources.get(key)
+        st = states.get(source) if source else None
+        stamp = (getattr(st,"last_reported",None) or getattr(st,"last_updated",None)) if st else None
+        age = (now-stamp).total_seconds() if stamp else None
+        limit = 180 if key in ("power","inlet","outlet") else 900
+        val = sample["watts" if key == "power" else key]
+        status = "missing" if st is None else st.state if st.state in ("unknown","unavailable") else "stale" if age is None or not -30 <= age <= limit else "invalid" if val is None else "fresh"
+        sample["source_diagnostics"][key] = {"entity":source,"status":status,"age_seconds":age}
     # Climate current temperature is already in HA's configured unit; default
     # Celsius only when target exposes it explicitly or HA supplies the unit.
     internal=number(attrs.get("current_temperature"))
@@ -289,6 +299,7 @@ def aggregate(directory, target, anchor, view, zone, now, after=None):
         details[ts]=(diagnostic,calculate(sample,rec["config"]))
     timeline=sorted(rows)
     total=bucket()
+    observed_start = observed_end = None
     for ts,(diagnostic,_) in details.items():
         if not lo<=ts<hi: continue
         day=dt.datetime.fromtimestamp(ts,zone).date().isoformat()
@@ -317,6 +328,8 @@ def aggregate(directory, target, anchor, view, zone, now, after=None):
             stop=min(limit,dt.datetime.combine(day+dt.timedelta(days=1),dt.time(),zone).timestamp())
             seconds=stop-cursor
             if seconds<=0: break
+            observed_start = cursor if observed_start is None else min(observed_start,cursor)
+            observed_end = stop if observed_end is None else max(observed_end,stop)
             def integrate(x,y):
                 left=x+(y-x)*(cursor-ta)/(tb-ta)
                 right=x+(y-x)*(stop-ta)/(tb-ta)
@@ -361,7 +374,7 @@ def aggregate(directory, target, anchor, view, zone, now, after=None):
             cursor=stop
     return {"start":start.isoformat(),"end":end.isoformat(),"view":view,"basis":"native_observed_only",
             "days":{day:_summarize(row) for day,row in days.items()},"total":_summarize(total),
-            "invalid_rows":invalid,"conflicts":len(conflicts)}
+            "invalid_rows":invalid,"conflicts":len(conflicts),"observed_start":observed_start,"observed_end":observed_end}
 
 def filter_report(directory,target,reset_at,limit_hours,now):
     """Replay observed fan runtime since explicit native reset, no legacy baseline."""

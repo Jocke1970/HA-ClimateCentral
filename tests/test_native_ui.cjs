@@ -8,7 +8,7 @@ const row={cycles:{starts:2},defrost:{reported:0,suspected:1},economy:{net_sensi
 const states={[id]:{state:'heat',attributes:{hvac_modes:['off','heat']}},
   'sensor.climatecentral_native_telemetry':{state:'recording',attributes:{target:id,shadow:true,enabled:true,periods:{today:row,week:{total:row},month:{total:row}}}}};
 c.hass={states};
-let html=c._nativeReadout();assert(html.includes('Avfrostning misstänkt')&&html.includes('Matchad aktiv nettovärme')&&html.includes('3,20'));assert(html.includes('Separat telemetri')&&html.includes('1,23')&&html.includes('2,50')&&html.includes('1,25'));
+let html=c._nativeReadout();assert(html.includes('Avfrostning misstänkt')&&html.includes('Matchad aktiv nettovärme')&&html.includes('3,20'));assert(html.includes('Ny telemetri')&&html.includes('1,23')&&html.includes('2,50')&&html.includes('1,25'));
 states['sensor.climatecentral_native_telemetry'].attributes.target='climate.other';assert.equal(c._nativeReadout(),'');
 states['sensor.climatecentral_native_telemetry'].attributes={target:id,shadow:true,enabled:false};assert.equal(c._nativeReadout(),'');
 console.log('PASS: native shadow values separate, device isolation, no disabled placeholder');
@@ -50,6 +50,6 @@ states['sensor.climatecentral_economics_preview'].attributes.data.calculated_at=
 states['sensor.climatecentral_economics_preview'].attributes.data.monthly_matched={cost_sek:-2.1,coverage_percent:50};
 states['sensor.climatecentral_economics_preview'].attributes.data.price.contract_mismatch=true;
 states['sensor.climatecentral_economics_preview'].attributes.data.contract='monthly';
-assert(c._costSection('cool',{}).includes('Matchad tid'));
+assert(c._costSection('cool',{}).includes('Pristäckning av observerad tid'));
 assert(c._costSection('cool',{}).includes('Priskällans avtal avviker'));
 console.log('PASS: matched coverage and contract provenance');
