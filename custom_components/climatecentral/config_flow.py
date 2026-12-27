@@ -73,6 +73,14 @@ class PriceOptionsFlow(config_entries.OptionsFlow):
             vol.Required("price_contract",default="spot"):selector.SelectSelector(selector.SelectSelectorConfig(options=["spot","monthly"],translation_key="price_contract")),
             vol.Optional("history_generation"):str,
             vol.Optional("history_cutover"):str,
+            vol.Optional("recovery_enabled",default=False):bool,
+            vol.Optional("recovery_hardware_verified",default=False):bool,
+            vol.Optional("recovery_switch"):entity("switch"),
+            vol.Optional("recovery_power"):entity("sensor"),
+            vol.Optional("recovery_off_seconds",default=180):vol.All(vol.Coerce(int),vol.Range(min=60,max=900)),
+            vol.Optional("notify_enabled",default=False):bool,
+            vol.Optional("notify_service"):str,
+            vol.Optional("notify_resolved",default=False):bool,
             vol.Required("reference_watts",default=1500):vol.All(vol.Coerce(float),vol.Range(min=1,max=100000)),
         })
         return self.async_show_form(step_id="init",data_schema=self.add_suggested_values_to_schema(schema,user_input if user_input is not None else self.config_entry.options),errors=errors)

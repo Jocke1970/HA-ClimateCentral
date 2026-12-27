@@ -137,7 +137,15 @@
           "price_contract": "Elprisavtal",
           "reference_watts": "Referenselement (W)",
           "history_generation": "Verifierad historikgeneration (valfri)",
-          "history_cutover": "Historikens brytpunkt (ISO med tidszon)"
+          "history_cutover": "Historikens brytpunkt (ISO med tidszon)",
+          "recovery_enabled": "Aktivera automatisk Wi-Fi-återställning",
+          "recovery_hardware_verified": "Verifierat lämpligt uttag och säker återstart/vilotid",
+          "recovery_switch": "Oberoende huvudströmbrytare",
+          "recovery_power": "Oberoende effektmätare",
+          "recovery_off_seconds": "Strömlös tid (sekunder; standard 180)",
+          "notify_enabled": "Aktivera problemnotiser",
+          "notify_service": "Valfri notifieringstjänst (notify.mobile_app_...)",
+          "notify_resolved": "Notifiera när problem upphör"
         },
         "data_description": {
           "history_generation": "SHA-256 från stage_migration. Båda historikfälten krävs för länkning.",

@@ -104,3 +104,18 @@ retirement of legacy YAML/CSV price paths through verified migration.
   state/cooldown across HA restarts, and avoid repeated notifications on every poll.
   Test fault/clear, disconnect/reconnect, recovery success/failure, notification
   service failure and restart. Notification failures must not trigger power cycling.
+
+### b15 development implementation
+
+- [x] Economy labels, observed-period separation, missing cooling suppression,
+  and source freshness diagnostics (no relaxation of historical validity).
+- [x] Opt-in notifications with persistent incident deduplication and optional
+  notify service; FT, confirmed disconnect and blocked/failed recovery.
+- [x] Guarded recovery state machine, independently chosen relay/meter, durable
+  command reservations, observed compressor transitions, bounded attempts,
+  conservative restart/manual override behavior and card status.
+- [ ] Verify on the physical installation with notifications first, then confirm
+  power reports/standby, switch ratings, compressor rest and restart protection.
+  Schedule coexistence is intentionally blocked in this candidate; evaluate
+  integrated ownership later. Polling cannot establish continuous physical
+  operation between samples. No beta promotion without explicit approval.

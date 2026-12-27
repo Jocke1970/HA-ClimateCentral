@@ -137,3 +137,38 @@ This is a non-destructive preview path, not authorization to delete legacy
 packages or stop their writers. The older calendar and controls remain
 available; retiring legacy writers and historical calendar navigation requires
 real HA validation and a separate, verified cutover. No beta release authorized.
+
+## 2026.12.0b15 – development candidate
+
+* Economy labels distinguish whole-meter monthly estimates, separately observed
+  matched costs and cost per produced kWh. The new telemetry period is explicitly
+  marked; absent cooling history is not displayed as zero. Original records,
+  calibration and price calculations are unchanged.
+* Operation preview provides last reported power, sample age/status and recovery
+  diagnostics. Native sample attributes expose temperature source freshness.
+  Stale values are diagnostic only, never substituted in performance calculations.
+* Optional problem notifications and Wi-Fi recovery are **disabled by default**.
+  Configure them in integration options. Notifications can be enabled independently,
+  with persistent HA notifications and optionally a named `notify.*` service.
+  Notification delivery is best-effort, deduplicated and does not trigger recovery.
+* Recovery requires explicitly verified suitably rated switching hardware and
+  appliance restart protection, an independent mains switch and fresh power
+  meter. Do not enable until these and standby power (including fan-only power above the 20 W cutoff) are verified on the device.
+  It requires five minutes of observed unavailable climate, a previously
+  observed heat/cool mode and clear fault, at least three minutes of observed
+  standby at ≤20 W (power reports no older than 90 seconds), and a reachable
+  switch on. One attempt per outage; at least one hour apart, maximum three
+  per local day. Default mains-off interval 180 s; only choose 60 s after verifying
+  safe compressor rest and model restart protection. Polling samples every minute;
+  an off interval may be longer than configured. No HVAC commands are sent.
+* Recovery is blocked with an enabled native scheduler or installed legacy
+  scheduler. On interrupted recovery/reload, ambiguous switch state, configuration
+  change or unconfirmed switching, it stops without automatically energizing the
+  appliance; check switch/device manually. Recovery can leave the appliance off.
+  Manual restoration of a verified connected/on state clears the failure latch.
+  A restart during an outage will not initiate new recovery until a normal
+  climate state has been observed. Other independent HA automations controlling
+  the same mains switch must not be used concurrently.
+* This is a dev candidate, not an approved beta. Real HA test of notification
+  services, relay availability, meter reporting, standby threshold and restart
+  behavior is required. Existing scheduler, migration and telemetry remain intact.

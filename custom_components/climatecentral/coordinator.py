@@ -15,6 +15,7 @@ from .pricing import select_prices, live_costs, matched_month
 from .economy_history import linked_report
 from .price_archive import PriceArchive
 from .native import reading
+from .recovery import RecoveryMonitor
 from .performance_engine import bounded
 
 _LOGGER = logging.getLogger(__name__)
@@ -65,6 +66,7 @@ class PreviewCoordinator(DataUpdateCoordinator):
         self.card_resource = {"status": "pending"}
         self.connection = ConnectionMonitor(hass, entry, self.connection_changed)
         self.native = NativeMonitor(hass, entry)
+        self.recovery = RecoveryMonitor(hass, entry)
 
     def scheduler_changed(self, report):
         if self.data is None:
@@ -80,7 +82,10 @@ class PreviewCoordinator(DataUpdateCoordinator):
             return
         data = dict(self.data)
         now = dt.datetime.now(dt.timezone.utc)
+        previous = data["operation"][1].get("recovery")
         data["operation"] = operation_preview(self.hass.states, self.cfg, now)
+        if previous is not None:
+            data["operation"][1]["recovery"] = previous
         # Never publish a pre-disconnection result as a fresh post-reconnect sample.
         data["performance"] = (("communication_unavailable" if report["status"] != "connected" else "awaiting_fresh_sample"), {"data": None, "raw_logging": "disabled", "read_only": True})
         if "native" in data:
@@ -146,6 +151,8 @@ class PreviewCoordinator(DataUpdateCoordinator):
         scheduler["handover"] = preflight(snapshot,self.staged,legacy,now.timestamp(),zone)
         if self.scheduler:
             scheduler["native"]=self.scheduler.report()
+        operation[1]["recovery"] = await self.recovery.sample(dt.datetime.now(dt.timezone.utc), zone, self.connection.running,
+            lambda: not self.connection.running or self.scheduler is None or "climatecentral_scheduler" in legacy_active(self.hass) or bool(self.scheduler.report().get("enabled")))
         invalid = any(snapshot[key] == "invalid" for key in ("scheduler_status", "milestones_status", "profile_status"))
         migration = {key: snapshot[key] for key in ("scheduler_status", "milestones_status", "profile_status", "telemetry_files", "archive_files")}
         migration.update(version=VERSION, target=self.cfg["entity"], read_only=True, legacy_active=legacy,
