@@ -18,7 +18,7 @@ SETTINGS=validate_settings({"sources":{"power":"sensor.power","inlet":"sensor.in
 
 def states(now,mode="heat",fault="off",stale=False):
     def st(value,unit=None):
-        return NS(state=str(value),attributes={"unit_of_measurement":unit},last_reported=now-dt.timedelta(seconds=181 if stale else 0))
+        return NS(state=str(value),attributes={"unit_of_measurement":unit},last_reported=now-dt.timedelta(seconds=601 if stale else 0))
     return {ENTITY:NS(state=mode,attributes={"fan_mode":"low","hvac_action":"heating" if mode=="heat" else "cooling"}),FAULT:st(fault),
             "sensor.power":st(.8,"kW"),"sensor.inlet":st(20,"°C"),"sensor.outlet":st(40 if mode=="heat" else 10,"°C"),
             "sensor.room":st(68,"°F"),"sensor.outdoor":st(0 if mode=="heat" else 30,"°C")}

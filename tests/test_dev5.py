@@ -39,7 +39,7 @@ class Outages(unittest.TestCase):
         self.assertEqual(op['watts'],793)
         self.assertEqual(op['energy_today_kwh'],3.7)
         self.assertEqual(performance_preview(states,cfg,None,NOW),('communication_unavailable',None))
-        self.assertIsNone(operation_preview(states,cfg,NOW+dt.timedelta(seconds=181))[1]['watts'])
+        self.assertIsNone(operation_preview(states,cfg,NOW+dt.timedelta(seconds=601))[1]['watts'])
 
     def test_restart_never_counts_unobserved_gap(self):
         ledger=ConnectivityLedger(ENTITY,ZONE)

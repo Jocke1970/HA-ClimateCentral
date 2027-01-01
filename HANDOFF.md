@@ -68,3 +68,17 @@ Delivery "accepted" is HA service acceptance, not proof of phone receipt.
 Options menu has independent prices/notifications/recovery pages retaining
 unrelated options. Language auto/sv/en. Physical tests and actual year-end
 archive comparison still pending. No beta promotion without approval.
+
+### 2027.01.0b2 – development candidate only
+
+User-observed b1 failure: 860.2 W at 270 s and inlet at 503 s rejected by fixed
+180 s limits. New freshness.py provides shared source validation and bounded
+options (power_max_age_seconds, inlet_max_age_seconds, outlet_max_age_seconds).
+Default 600 s; room/outdoor 900 s; if an option is malformed, fall back to 180 s.
+Options are independent of pricing, notifications, recovery and native settings.
+No changes to raw/legacy history or model coefficients. Existing null records
+remain null; only new observations use the new policy. A 150 s result-age
+guard remains; 90 s relay-recovery meter guard remains independent. Card
+diagnostics include configured max. Verify active heat, idle, graph ratios,
+and cost values in HA. Do not remove templates until replacements verified.
+Dev only until explicitly approved for beta; main unchanged.

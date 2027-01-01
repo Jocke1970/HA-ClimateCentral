@@ -131,7 +131,8 @@
         "menu_options": {
           "prices": "Elpriser",
           "notifications": "Problemnotiser",
-          "recovery": "Wi-Fi-återställning"
+          "recovery": "Wi-Fi-återställning",
+          "freshness": "Mätvärdenas ålder"
         }
       },
       "prices": {
@@ -169,6 +170,15 @@
           "recovery_switch": "Oberoende huvudströmbrytare",
           "recovery_power": "Oberoende effektmätare",
           "recovery_off_seconds": "Strömlös tid (sekunder; standard 180)"
+        }
+      },
+      "freshness": {
+        "title": "Mätvärdenas ålder",
+        "description": "Maximal ålder för drift och beräkningar (60–1800 sekunder). Ändrar inte historiken eller WiFi-återställningens säkerhetsgräns på 90 s.",
+        "data": {
+          "power_max_age_seconds": "Effekt – maximal ålder (s)",
+          "inlet_max_age_seconds": "Insugsluft – maximal ålder (s)",
+          "outlet_max_age_seconds": "Utblåsluft – maximal ålder (s)"
         }
       }
     },

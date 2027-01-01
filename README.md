@@ -200,3 +200,23 @@ real HA validation and a separate, verified cutover. No beta release authorized.
   Actual HA December archive/January totals still require verification.
 * Automatic power recovery remains opt-in with b15 safety guards unchanged;
   physical verification and scheduler coexistence remain separate work.
+
+## 2027.01.0b2 – telemetry freshness (development candidate)
+
+* **Settings → Devices & services → ClimateCentral → Configure → Telemetry
+  freshness**: separate power, inlet and outlet maximum report ages in seconds.
+  Default 600 s for existing/new entries; selectable 60–1800 s. Room/outdoor
+  temperature remain 900 s. Invalid stored settings conservatively use 180 s.
+* Native sampling and Operation preview share validated W/kW and °C/°F readings,
+  HA last_reported (last_updated fallback), age limits and diagnostic statuses.
+  The card reports observed age / configured maximum. Live economics and the
+  header use the validated backend result; six numeric sensors keep their IDs.
+  Unavailable, invalid, expired or idle readings never fabricate COP/EER.
+* Source age limits are distinct from the 150 s calculated-result age check.
+  A longer source window is an estimate, not proof of continuous measurement;
+  tune to sensor cadence. Wi-Fi recovery still requires a separate 90 s power
+  reading, with all earlier interlocks unchanged.
+* Applies to newly observed telemetry only; no historical file rewrite or
+  retrospective gap filling. Legacy views still use their own legacy sources.
+  Verify both active heat and idle in real HA, including gross/net sensors and
+  costs before replacing temporary template sensors. No beta without approval.

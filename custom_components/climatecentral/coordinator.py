@@ -87,13 +87,22 @@ class PreviewCoordinator(DataUpdateCoordinator):
         data["operation"]=(state,dict(attrs,recovery=recovery))
         self.async_set_updated_data(data)
 
+    def operation_config(self, native):
+        config=dict(self.cfg)
+        settings=native.get("settings") or {}
+        if native.get("enabled") and settings.get("sources",{}).get("power"):
+            config["power_entity"]=settings["sources"]["power"]
+            mode=getattr(self.hass.states.get(self.cfg["entity"]),"state",None)
+            config["compressor_threshold"]=settings.get("cool_threshold" if mode=="cool" else "heat_threshold",300)
+        return config
+
     def connection_changed(self, report):
         if self.data is None:
             return
         data = dict(self.data)
         now = dt.datetime.now(dt.timezone.utc)
         previous = data["operation"][1].get("recovery")
-        data["operation"] = operation_preview(self.hass.states, self.cfg, now)
+        data["operation"] = operation_preview(self.hass.states, self.operation_config(data.get("native",("",{}))[1]), now, getattr(self.entry,"options",{}))
         if previous is not None:
             data["operation"][1]["recovery"] = previous
         # Never publish a pre-disconnection result as a fresh post-reconnect sample.
@@ -119,16 +128,15 @@ class PreviewCoordinator(DataUpdateCoordinator):
             self._calendar_status, self._calendar, self._cooling = status, report, cooling
             self._calendar_stamp = (month, now) if status in ("ready", "no_data") else None
         connection = await self.connection.sample()
-        price_cfg, current_price, monthly_price = select_prices(self.hass.states, getattr(self.entry,"options",{}), now.astimezone(zone))
-        native = await self.native.sample(dt.datetime.now(dt.timezone.utc), zone, connection, self.connection.running, price=current_price)
-        operation_cfg=dict(self.cfg)
+        sample_now=dt.datetime.now(dt.timezone.utc)
+        price_cfg, current_price, monthly_price = select_prices(self.hass.states, getattr(self.entry,"options",{}), sample_now.astimezone(zone))
+        native = await self.native.sample(sample_now, zone, connection, self.connection.running, price=current_price)
         settings=native[1].get("settings") or {}
-        if native[1].get("enabled") and settings.get("sources",{}).get("power"):
-            operation_cfg["power_entity"]=settings["sources"]["power"]
-            operation_cfg["compressor_threshold"]=settings.get("heat_threshold",300)
-            if getattr(self.hass.states.get(self.cfg["entity"]),"state",None)=="cool":
-                operation_cfg["compressor_threshold"]=settings.get("cool_threshold",300)
-        operation=operation_preview(self.hass.states,operation_cfg,now.astimezone(zone))
+        live_now=dt.datetime.now(dt.timezone.utc).astimezone(zone)
+        # Re-read prices for the live result (including a possible month rollover
+        # during disk IO); recorded samples retain their observation-time price.
+        price_cfg,current_price,monthly_price=select_prices(self.hass.states,getattr(self.entry,"options",{}),live_now)
+        operation=operation_preview(self.hass.states,self.operation_config(native[1]),live_now,getattr(self.entry,"options",{}))
         gas_settings=settings.get("economy",{})
         gas_source=settings.get("sources",{}).get("gas_price")
         gas_price=gas_settings.get("gas_price_sek_kg")
@@ -139,9 +147,9 @@ class PreviewCoordinator(DataUpdateCoordinator):
             unit=str(st.attributes.get("unit_of_measurement") or "").lower().replace(" ","") if st else None
             gas_price=bounded(st.state,0,10000) if st and unit in ("","sek/kg","kr/kg") else None
         elif gas_source:
-            gas_price=reading(self.hass.states,gas_source,"gas",now,86400)
-        costs=live_costs(price_cfg,current_price,monthly_price,operation[1],native[1].get("data"),gas_price,gas_settings,now.astimezone(zone))
-        costs["monthly_matched"]=matched_month(native[1].get("periods"),month,costs["contract"])
+            gas_price=reading(self.hass.states,gas_source,"gas",live_now,86400)
+        costs=live_costs(price_cfg,current_price,monthly_price,operation[1],native[1].get("data"),gas_price,gas_settings,live_now)
+        costs["monthly_matched"]=matched_month(native[1].get("periods"),costs["month"],costs["contract"])
         costs["preferred_month_basis"]="matched_observed_estimate" if costs["contract"]=="spot" else "monthly_price_estimate"
         archive=await self.prices.update(costs)
         options=getattr(self.entry,"options",{})
