@@ -63,6 +63,22 @@ cost=c._costSection('heat',{});
 assert(cost.includes('COP Brutto')&&cost.includes('COP Netto')&&cost.includes('Värmekostnad netto'));
 assert(!cost.includes('EER Brutto'));
 assert(!c._costSection('cool',{}).includes(c._fixed(2.4)));
+// b2: accepted backend meter + ratio in live header, diagnostics show age limit.
+states[id].state='heat';states[id].attributes.hvac_action='heating';
+live.attributes.data={...ratio,mode:'heat',net_sensible_ratio:1.29};
+live.attributes.sample={source_diagnostics:{inlet:{status:'fresh',age_seconds:503,max_age_seconds:600}}};
+states['sensor.power']={state:'860.2',attributes:{unit_of_measurement:'W'}};
+const op={target:id,mode:'heat',watts:860.2,threshold_w:300,power_entity:'sensor.power',
+  meter_diagnostics:{status:'fresh',age_seconds:270,max_age_seconds:600,last_watts:860.2}};
+states['sensor.climatecentral_operation_preview']={state:'above_threshold',attributes:op};
+c.hass={states};
+assert(c.shadowRoot.innerHTML.includes('COP netto 1,29'));
+assert(c._recoveryReadout().includes('max')&&c._recoveryReadout().includes('Insug'));
+op.watts=null;c.hass={states};
+assert(!c.shadowRoot.innerHTML.includes('COP netto 1,29'));
+op.watts=860.2;states['sensor.power'].state='8.1';c.hass={states};
+assert(!c.shadowRoot.innerHTML.includes('COP netto 1,29'));
+console.log('PASS: shared backend operation header, maximum source age, immediate idle suppression');
 const recovery={notification_enabled:true,storage_ok:true,enabled:false,notification_destination:'available',notification_service:'notify.mobile_test',incidents:['device_fault_4'],notification_history:[{incident:'device_fault_4',kind:'opened',ts,delivery:{persistent:'accepted',notify:'failed'}}],last_delivery:{ts,delivery:{persistent:'accepted',notify:'failed'}}};
 states['sensor.climatecentral_operation_preview']={state:'unknown',attributes:{target:id,recovery}};
 c._notificationsOpen=true;

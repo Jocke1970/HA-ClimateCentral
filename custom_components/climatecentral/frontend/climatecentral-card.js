@@ -1,4 +1,4 @@
-/* ClimateCentral Card — 2027.01.0b1 | Standalone Home Assistant Lovelace card */
+/* ClimateCentral Card — 2027.01.0b2 | Standalone Home Assistant Lovelace card */
 (() => {
   'use strict';
   const TAG = 'climatecentral-card';
@@ -224,8 +224,9 @@
       const r=a.recovery,m=a.meter_diagnostics, source=this._s(this._config.native_entity||'sensor.climatecentral_native_telemetry')?.attributes?.sample?.source_diagnostics;
       const status=k=>({fresh:t('Aktuell','Fresh'),stale:t('För gammal','Stale'),missing:t('Saknas','Missing'),unknown:t('Okänd','Unknown'),unavailable:t('Ej tillgänglig','Unavailable'),invalid:t('Ogiltig','Invalid')})[k]||k||'—';
       const age=v=>num(v)===null?'—':this._fmt(v/60,1)+' min';
-      const meter=m?'<div class="status">'+t('Effektmätare','Power meter')+': '+esc(status(m.status))+' · '+esc(age(m.age_seconds))+' · '+t('Senast','Last')+' '+esc(this._fmt(m.last_watts))+' W</div>':'';
-      const temps=source?Object.entries(source).filter(([k])=>k!=='power').map(([k,v])=>'<div class="status">'+esc(({inlet:t('Insug','Inlet'),outlet:t('Utblås','Outlet'),room:t('Rum','Room'),outdoor:t('Utomhus','Outdoor')})[k]||k)+': '+esc(status(v.status))+' · '+esc(age(v.age_seconds))+'</div>').join(''):'';
+      const ageLimit=v=>age(v.age_seconds)+(num(v.max_age_seconds)===null?'':' / '+age(v.max_age_seconds)+' '+t('max','max'));
+      const meter=m?'<div class="status">'+t('Effektmätare','Power meter')+': '+esc(status(m.status))+' · '+esc(ageLimit(m))+' · '+t('Senast','Last')+' '+esc(this._fmt(m.last_watts))+' W</div>':'';
+      const temps=source?Object.entries(source).filter(([k])=>k!=='power').map(([k,v])=>'<div class="status">'+esc(({inlet:t('Insug','Inlet'),outlet:t('Utblås','Outlet'),room:t('Rum','Room'),outdoor:t('Utomhus','Outdoor')})[k]||k)+': '+esc(status(v.status))+' · '+esc(ageLimit(v))+'</div>').join(''):'';
       const recovery=r?'<div class="label">'+t('WiFi-återställning','Wi-Fi recovery')+'</div><div class="status">'+(r.enabled?t('Aktiverad','Enabled'):t('Avstängd','Disabled'))+' · '+esc(({idle:t('Väntar','Waiting'),await_off:t('Verifierar av','Verifying off'),off_wait:t('Strömlös vila','Powered-off rest'),await_on:t('Verifierar på','Verifying on'),reconnect:t('Inväntar kontakt','Awaiting connection'),done:t('Kontakt åter','Reconnected'),failed:t('Manuell kontroll','Manual check')})[r.phase]||r.phase)+(r.enabled&&r.reason?' · '+esc(r.reason):'')+' · '+t('Problemnotiser','Problem notifications')+': '+(r.notification_enabled?t('På','On'):t('Av','Off'))+'</div><div class="status">'+t('Senaste kompressorstopp (est.)','Last compressor stop (est.)')+': '+esc(this._dateTime(r.last_compressor_stop))+' · '+t('Senaste återställning','Last recovery')+': '+esc(this._dateTime(r.last_outcome?.ts))+'</div>':'';
       return meter+temps+recovery;
     }
@@ -603,8 +604,15 @@
       .notification-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--divider-color);min-width:0}.notification-row>div{flex:1;min-width:0;overflow-wrap:anywhere}.notification-row small{font-size:10px;max-width:36%;text-align:right;color:var(--secondary-text-color)}.notification-row ha-icon{--mdc-icon-size:18px}
       </style>`;
       const t=this._t.bind(this); const on=online&&mode!=='off';
-      const headerWatts=this._watts(c.power_entity||c.performance?.power_entity),headerThreshold=this._freshTelemetry()?.sample?.threshold??num(c.performance?.min_power_w)??threshold??300;
+      const op=this._s('sensor.climatecentral_operation_preview'), opAttrs=op?.attributes;
+      const native=this._s(c.native_entity||'sensor.climatecentral_native_telemetry')?.attributes;
+      const useOp=native?.target===c.entity&&native.enabled===true&&opAttrs?.target===c.entity;
+      const headerWatts=useOp?(valid(op)&&opAttrs.mode===mode?num(opAttrs.watts):null):this._watts(c.power_entity||c.performance?.power_entity),headerThreshold=(useOp?num(opAttrs.threshold_w):null)??this._freshTelemetry()?.sample?.threshold??num(c.performance?.min_power_w)??threshold??300;
       const headerActivity=this._headerActivity(mode,a,headerWatts,headerThreshold,fault);
+      if(useOp){
+        const currentWatts=this._watts(opAttrs.power_entity);
+        if(headerWatts===null||(opAttrs.power_entity&&(currentWatts===null||currentWatts<(headerActivity.display==='fan_only'?25:headerThreshold))))headerActivity.active=false;
+      }
       const headerIcon=this._headerIcon(mode,a,headerWatts,headerThreshold,fault,headerActivity);
       const headerPulse=c.animated_header_background!==false&&headerActivity.active&&['heat','cool','dry'].includes(headerActivity.display)?' cc-pulse-'+headerActivity.display:'';
       const header=`<div class="head${!online?' cc-offline':headerPulse}"><button class="lead" data-action="expand" aria-expanded="${this._expanded}" title="${t('Visa inställningar','Show settings')}">${headerIcon}<span style="min-width:0"><span class="name">${esc(name)}</span><span class="sub ${fault.active?'fault-active':''}"><span class="dot"></span>${esc(activity)}${this._headerRatio(mode,headerActivity)}</span></span></button><div class="head-temp"><strong>${this._fmt(room!==null?room:online?a.current_temperature:null)} ${esc(room!==null?'°C':unit)}</strong><small>${c.room_temperature_entity?(room!==null?t('Rum · ','Room · '):t('Intern · ','Internal · ')):''}${t('Mål','Target')} ${this._fmt(online?target:null)} ${esc(unit)}</small></div><button class="round ${on?'on':''}" data-action="power" title="${t('AC på/av','AC on/off')}" aria-label="${t('AC på/av','AC on/off')}" ${blocked||!turnable?'disabled':''}>${icon('mdi:power')}</button><button class="round chev" data-action="expand" aria-label="${t('Visa inställningar','Show settings')}" aria-expanded="${this._expanded}">${icon(this._expanded?'mdi:chevron-up':'mdi:chevron-down')}</button></div>`;

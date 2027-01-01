@@ -131,7 +131,7 @@ class NativeMonitor:
                     return self.report(connection)
                 directory = await self.hass.async_add_executor_job(native_directory,self.hass.config.path(),self.entry.entry_id)
                 if write:
-                    sample,config,result = observe(self.hass.states,self.entry.data["entity"],self.entry.data["fault_entity"],self.settings,now,connection,getattr(getattr(self.hass.config,"units",None),"temperature_unit",None),price=price)
+                    sample,config,result = observe(self.hass.states,self.entry.data["entity"],self.entry.data["fault_entity"],self.settings,now,connection,getattr(getattr(self.hass.config,"units",None),"temperature_unit",None),price=price,freshness=getattr(self.entry,"options",{}))
                     # Estimated meter activity is independent of known HVAC mode.
                     threshold=config["heat_threshold"]
                     record={"schema":1,"target":self.entry.data["entity"],"session":self.session,"seq":self.seq+1,

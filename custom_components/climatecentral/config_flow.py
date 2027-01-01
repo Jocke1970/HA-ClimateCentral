@@ -5,6 +5,7 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.helpers import selector
 from .const import DOMAIN
+from .freshness import AGE_OPTIONS, DEFAULT_AGE, MIN_AGE, MAX_AGE
 from .pricing import price_settings, CURRENT, MONTHLY, PRICE_KEYS
 from .economy_history import history_settings, verified_history
 
@@ -51,7 +52,7 @@ class ClimateCentralConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 class PriceOptionsFlow(config_entries.OptionsFlow):
     async def async_step_init(self, user_input=None):
-        return self.async_show_menu(step_id="init",menu_options=["prices","notifications","recovery"])
+        return self.async_show_menu(step_id="init",menu_options=["prices","notifications","recovery","freshness"])
 
     def merged(self, keys, values):
         return {**{k:v for k,v in self.config_entry.options.items() if k not in keys},**values}
@@ -116,3 +117,13 @@ class PriceOptionsFlow(config_entries.OptionsFlow):
             vol.Optional("recovery_off_seconds",default=180):vol.All(vol.Coerce(int),vol.Range(min=60,max=900)),
         })
         return self.async_show_form(step_id="recovery",data_schema=self.add_suggested_values_to_schema(schema,self.config_entry.options))
+
+    async def async_step_freshness(self,user_input=None):
+        keys=tuple(AGE_OPTIONS.values())
+        schema=vol.Schema({
+            vol.Required(key,default=DEFAULT_AGE):vol.All(vol.Coerce(int),vol.Range(min=MIN_AGE,max=MAX_AGE))
+            for key in keys
+        })
+        if user_input is not None:
+            return self.async_create_entry(title="",data=self.merged(keys,schema(user_input)))
+        return self.async_show_form(step_id="freshness",data_schema=self.add_suggested_values_to_schema(schema,self.config_entry.options))

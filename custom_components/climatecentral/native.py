@@ -8,6 +8,7 @@ from .connectivity import classify
 from .history_engine import bounds, read_profile, profile_applies
 from .migration import _safe_existing
 from .performance_engine import bounded, calculate, number, pair_ready
+from .freshness import age_limits, state_age, is_fresh, telemetry_reading
 from . import native_economy as economy
 from .pricing import price_for_interval
 from .native_diagnostics import Diagnostics, contiguous, known_pair, fan_running
@@ -124,17 +125,14 @@ def reading(states, entity, kind, now, max_age):
     state = states.get(entity) if entity else None
     if state is None:
         return None
-    stamp = getattr(state, "last_reported", None) or getattr(state, "last_updated", None)
-    if stamp is None or not -30 <= (now-stamp).total_seconds() <= max_age:
+    if kind in ("power", "temperature"):
+        return telemetry_reading(state, kind, now, max_age)[0]
+    if not is_fresh(state_age(state, now), max_age):
         return None
     v = number(state.state)
     unit = state.attributes.get("unit_of_measurement")
     if v is None:
         return None
-    if kind == "temperature":
-        return bounded((v-32)*5/9 if unit == "°F" else v if unit == "°C" else None, -40, 60)
-    if kind == "power":
-        return bounded(v*1000 if unit == "kW" else v if unit == "W" else None, 0, 100000)
     if kind=="price":
         factor={"sek/kwh":1,"kr/kwh":1,"öre/kwh":.01,"sek/mwh":.001,"kr/mwh":.001}.get((unit or "").lower().replace(" ",""))
         return bounded(v*factor,-100,10000) if factor is not None else None
@@ -143,7 +141,7 @@ def reading(states, entity, kind, now, max_age):
     return bounded(v, 0, 100) if unit == "%" else None
 
 
-def observe(states, target, fault_entity, settings, now, connection, temperature_unit=None, price=None):
+def observe(states, target, fault_entity, settings, now, connection, temperature_unit=None, price=None, freshness=None):
     """Raw current inputs and model config, no legacy telemetry sensor required."""
     climate = states.get(target)
     connected = classify(getattr(climate, "state", None)) == "connected"
@@ -154,23 +152,19 @@ def observe(states, target, fault_entity, settings, now, connection, temperature
     config["economy"] = settings["economy"]
     config["rh"] = {k: reading(states,sources.get("rh_"+k),"rh",now,900) for k in TEMP_KEYS}
     mode = climate.state if connected else None
-    watts = reading(states, sources.get("power"), "power", now, 180)
+    limits = age_limits(freshness)
+    watts, power_diagnostics, _ = telemetry_reading(states.get(sources["power"]) if sources.get("power") else None, "power", now, limits["power"])
     sample = {"ts": now.timestamp(), "mode": mode, "fan": attrs.get("fan_mode"), "action": attrs.get("hvac_action"),
               "model": settings["model"], "watts": watts, "fault": fault.state if connected and fault else None,
               "source_fresh": connected and connection.get("status") == "connected",
               "boot": False, "config_ready": settings["model"] in ("assumed", "reference") or pair_ready(settings["heat_supply"]),
               "connection_epoch": connection.get("connected_since") if connected else None}
-    sample.update({k: reading(states,sources.get(k),"temperature",now,180 if k in ("inlet","outlet") else 900) for k in TEMP_KEYS})
-    sample["source_diagnostics"] = {}
-    for key in ("power", *TEMP_KEYS):
+    sample["source_diagnostics"] = {"power": dict(power_diagnostics, entity=sources.get("power"))}
+    for key in TEMP_KEYS:
         source = sources.get(key)
-        st = states.get(source) if source else None
-        stamp = (getattr(st,"last_reported",None) or getattr(st,"last_updated",None)) if st else None
-        age = (now-stamp).total_seconds() if stamp else None
-        limit = 180 if key in ("power","inlet","outlet") else 900
-        val = sample["watts" if key == "power" else key]
-        status = "missing" if st is None else st.state if st.state in ("unknown","unavailable") else "stale" if age is None or not -30 <= age <= limit else "invalid" if val is None else "fresh"
-        sample["source_diagnostics"][key] = {"entity":source,"status":status,"age_seconds":age}
+        value, diagnostics, _ = telemetry_reading(states.get(source) if source else None, "temperature", now, limits[key])
+        sample[key] = value
+        sample["source_diagnostics"][key] = dict(diagnostics, entity=source)
     # Climate current temperature is already in HA's configured unit; default
     # Celsius only when target exposes it explicitly or HA supplies the unit.
     internal=number(attrs.get("current_temperature"))

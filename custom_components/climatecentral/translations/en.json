@@ -131,7 +131,8 @@
         "menu_options": {
           "prices": "Electricity prices",
           "notifications": "Problem notifications",
-          "recovery": "Wi-Fi recovery"
+          "recovery": "Wi-Fi recovery",
+          "freshness": "Telemetry freshness"
         }
       },
       "prices": {
@@ -169,6 +170,15 @@
           "recovery_switch": "Independent mains switch",
           "recovery_power": "Independent power meter",
           "recovery_off_seconds": "Off time (seconds; default 180)"
+        }
+      },
+      "freshness": {
+        "title": "Telemetry freshness",
+        "description": "Maximum age for operating status and calculations (60–1800 seconds). Does not change history or the Wi-Fi recovery safety limit of 90 s.",
+        "data": {
+          "power_max_age_seconds": "Power – maximum age (s)",
+          "inlet_max_age_seconds": "Inlet temperature – maximum age (s)",
+          "outlet_max_age_seconds": "Outlet temperature – maximum age (s)"
         }
       }
     },

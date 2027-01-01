@@ -135,3 +135,17 @@ retirement of legacy YAML/CSV price paths through verified migration.
 - [ ] Physical automatic recovery verification and scheduler ownership;
   no relaxation of the b15 guards.
 - [ ] Complete remaining legacy migration and scheduler verification before main.
+
+## 2027.01.0b2 (development)
+
+- [x] Configurable power/inlet/outlet source freshness, default 600 s,
+  selectable 60–1800 s; common validation and source-age diagnostics.
+- [x] Live economics, native telemetry and operation use consistent source
+  policies; preserve 150 s result-age guard, existing COP/EER sensor IDs and
+  90 s independent recovery guard. No retrospective history changes.
+- [x] Regression reproduces 270 s power and 503 s inlet reports, tests both
+  modes, idle, unavailable, wrong units, stale/future data and cutoff boundaries.
+- [ ] Real HA verification: adjust settings to reporting cadence, check live
+  gross/net ratios and SEK/h during heating, then idle suppression. Confirm
+  numeric replacements before removing any templates. Cooling field validation
+  remains pending. Separate approval required for beta.
