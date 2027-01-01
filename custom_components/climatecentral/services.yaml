@@ -109,3 +109,12 @@ set_schedule_enabled:
     enabled:
       required: true
       selector: {boolean: {}}
+test_notification:
+  name: Test problem notifications
+  description: Test configured notification channels only. Does not change climate, mains or incident state.
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          domain: climate

@@ -1,4 +1,5 @@
 """Simulated recovery lifecycle; never uses a real switch."""
+import asyncio
 import datetime as dt
 import unittest
 from types import SimpleNamespace as NS
@@ -24,6 +25,7 @@ class RecoveryTest(unittest.IsolatedAsyncioTestCase):
         self.monitor.hass,self.monitor.entry,self.monitor.store=self.hass,self.entry,MemoryStore()
         self.monitor.data={"phase":"idle","attempts":[],"incidents":[],"reason":None}
         self.monitor.safe=True
+        self.monitor.lock=asyncio.Lock()
         self.monitor.last=self.monitor.idle_since=self.monitor.lost_since=None
         self.monitor.last_mode=None
         self.monitor.last_clear=self.monitor.attempted=False
@@ -107,3 +109,57 @@ class RecoveryTest(unittest.IsolatedAsyncioTestCase):
         self.monitor.data["attempts"]=[{"ts":self.now.timestamp(),"day":"2026-12-27"}]
         self.assertEqual((await self.outage())["reason"],"attempt_limit")
         self.assertEqual(self.commands(),[])
+    async def test_history_delivery_and_resolution(self):
+        self.entry.options.update(recovery_enabled=False,notify_service="notify.mobile_test",notify_language="sv",notify_resolved=True)
+        self.set("binary_sensor.fault","on",fault_code=4)
+        result=await self.step()
+        self.assertEqual(result["notification_history"][0]["kind"],"opened")
+        self.assertEqual(result["last_delivery"]["delivery"],{"persistent":"accepted","notify":"accepted"})
+        self.assertIn("full vattentank",self.calls[-1][2]["message"])
+        self.set("climate.ac","unavailable")
+        result=await self.step()
+        self.assertIn("device_fault_4",result["incidents"])
+        self.assertEqual(len(result["notification_history"]),1)
+        await self.monitor.load()
+        self.set("climate.ac","heat")
+        self.set("binary_sensor.fault","off",fault_code=0)
+        result=await self.step()
+        self.assertEqual(result["notification_history"][-1]["kind"],"resolved")
+        self.assertIn("Åtgärdat",self.calls[-1][2]["message"])
+        self.assertEqual(self.commands(),[])
+    async def test_test_isolated_and_throttled(self):
+        self.entry.options.update(notify_service="notify.mobile_test")
+        old=dict(self.monitor.data)
+        event=await self.monitor.test_notification()
+        self.assertEqual(event["delivery"]["notify"],"accepted")
+        self.assertEqual(self.monitor.data["incidents"],old["incidents"])
+        self.assertEqual(self.monitor.data["phase"],old["phase"])
+        self.assertEqual(self.commands(),[])
+        with self.assertRaises(ValueError):
+            await self.monitor.test_notification()
+        await self.monitor.load()
+        with self.assertRaises(ValueError):
+            await self.monitor.test_notification()
+    async def test_missing_and_failed_service(self):
+        self.entry.options.update(notify_service="notify.missing")
+        self.hass.services.has_service=lambda *a:False
+        event=await self.monitor.test_notification()
+        self.assertEqual(event["delivery"]["notify"],"unavailable")
+        self.assertEqual(event["delivery"]["persistent"],"accepted")
+        self.monitor.data["last_test"]["ts"]=0
+        self.hass.services.has_service=lambda *a:True
+        async def fail(domain,*a,**kw):
+            if domain=="notify": raise RuntimeError("offline")
+        self.hass.services.async_call=fail
+        with self.assertLogs("custom_components.climatecentral.recovery",level="WARNING"):
+            event=await self.monitor.test_notification()
+        self.assertEqual(event["delivery"]["notify"],"failed")
+        self.assertEqual(self.commands(),[])
+    async def test_restart_pending_never_replayed(self):
+        cfg={"service":"notify.mobile_test"}
+        event=self.monitor._event("connection_lost","opened",cfg,True)
+        self.monitor.data.update(incidents=["connection_lost"],notification_history=[event])
+        await self.monitor.save()
+        await self.monitor.load()
+        self.assertEqual(self.monitor.data["notification_history"][0]["delivery"]["notify"],"unknown_after_restart")
+        self.assertEqual(self.calls,[])

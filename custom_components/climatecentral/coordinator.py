@@ -77,6 +77,16 @@ class PreviewCoordinator(DataUpdateCoordinator):
         data["scheduler"]=(state,attrs)
         self.async_set_updated_data(data)
 
+    def notification_changed(self):
+        # A test is a notification-only action; do not sample or evaluate switching.
+        if self.data is None:
+            return
+        data=dict(self.data)
+        state,attrs=data["operation"]
+        recovery=dict(attrs.get("recovery",{}),**self.recovery.notification_report())
+        data["operation"]=(state,dict(attrs,recovery=recovery))
+        self.async_set_updated_data(data)
+
     def connection_changed(self, report):
         if self.data is None:
             return
@@ -95,7 +105,8 @@ class PreviewCoordinator(DataUpdateCoordinator):
             state, attrs = data["economics"]
             costs = attrs["data"]
             data["economics"] = (state, dict(attrs, data=dict(costs, mode=None,
-                thermal_sek_kwh={k:None for k in costs["thermal_sek_kwh"]})))
+                thermal_sek_kwh={k:None for k in costs["thermal_sek_kwh"]},
+                efficiency_ratios={})))
         self.async_set_updated_data(data)
 
     async def _async_update_data(self):

@@ -83,6 +83,16 @@ async def async_setup_entry(hass, entry):
         await coordinator.async_request_refresh()
     async_register_admin_service(hass,DOMAIN,"reset_native_filter",reset_native_filter,
                                  schema=vol.Schema({vol.Required("confirm"):bool}))
+    async def test_notification(call):
+        if call.data.get("entity_id") != entry.data["entity"]:
+            raise HomeAssistantError("ClimateCentral notification target mismatch")
+        try:
+            await coordinator.recovery.test_notification()
+        except ValueError as err:
+            raise HomeAssistantError(str(err)) from err
+        coordinator.notification_changed()
+    async_register_admin_service(hass,DOMAIN,"test_notification",test_notification,
+                                 schema=vol.Schema({vol.Required("entity_id"):str}))
     return True
 
 
@@ -98,6 +108,7 @@ async def async_unload_entry(hass, entry):
         hass.services.async_remove(DOMAIN, "stage_migration")
         hass.services.async_remove(DOMAIN, "configure_native")
         hass.services.async_remove(DOMAIN, "reset_native_filter")
+        hass.services.async_remove(DOMAIN, "test_notification")
         await entry.runtime_data.native.stop()
         await entry.runtime_data.connection.stop()
     return unloaded

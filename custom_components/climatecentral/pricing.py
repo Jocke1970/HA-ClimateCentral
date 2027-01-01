@@ -114,6 +114,7 @@ def live_costs(cfg, current, monthly, operation, result, gas_price, gas_settings
             and operation.get("fault_status")=="clear" and operation.get("compressor_est") is True
             and bounded(result.get("ts"),now.timestamp()-150,now.timestamp()+30) is not None):
         ratios={key:result.get(key+"_ratio") for key in (BASES if mode=="cool" else BASES[:2])}
+    ratios={key:bounded(ratios.get(key),-100000,100000) for key in BASES}
     costs={key:unit_cost(price,ratios.get(key)) for key in BASES}
     gas=None
     gas_price=bounded(gas_price,0,10000)
@@ -127,7 +128,7 @@ def live_costs(cfg, current, monthly, operation, result, gas_price, gas_settings
             "lyfco_sek_h":watts/1000*price if watts is not None and price is not None else None,
             "direct_sek_h":float(cfg["reference_watts"])/1000*price if price is not None else None,
             "direct_sek_kwh":price,"gas_sek_kwh":gas,"gas_sek_kg":gas_price,
-            "thermal_sek_kwh":costs,"monthly_kwh":energy,
+            "thermal_sek_kwh":costs,"efficiency_ratios":ratios,"monthly_kwh":energy,
             "month":now.strftime("%Y-%m"),"contract":current.get("contract",cfg["price_contract"]),
             "monthly_estimate_sek":energy*monthly["value"] if monthly is not None and energy is not None else None}
 
