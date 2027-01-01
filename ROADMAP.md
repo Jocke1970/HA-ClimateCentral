@@ -119,3 +119,19 @@ retirement of legacy YAML/CSV price paths through verified migration.
   Schedule coexistence is intentionally blocked in this candidate; evaluate
   integrated ownership later. Polling cannot establish continuous physical
   operation between samples. No beta promotion without explicit approval.
+
+## 2027.01.0b1 (January development)
+
+- [x] Separate live COP/EER from variable thermal cost, preserve missing data,
+  signed ratios and dynamic ratio colors; render backend values only.
+- [x] Notification Center expander with active incident identities, bounded
+  persisted history, per-channel service acceptance/failure, test action,
+  Swedish/English language selection and independent configuration menus.
+- [x] Simulated December/January rollover and week/calendar matched pricing
+  coverage; previous-period records remain immutable.
+- [ ] Verify actual HA settings and mobile notification delivery using test action.
+- [ ] Verify December closed archive, January totals and native calendar with
+  actual HA data; confirm integrated numeric COP/EER sensors during operation.
+- [ ] Physical automatic recovery verification and scheduler ownership;
+  no relaxation of the b15 guards.
+- [ ] Complete remaining legacy migration and scheduler verification before main.

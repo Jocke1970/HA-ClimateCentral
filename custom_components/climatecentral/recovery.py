@@ -1,4 +1,6 @@
 """Opt-in, conservative mains recovery and deduplicated diagnostics."""
+import asyncio
+from copy import deepcopy
 import logging
 import math
 from datetime import datetime, timezone
@@ -18,7 +20,8 @@ def settings(entry):
                 off_seconds=o.get("recovery_off_seconds", 180),
                 notify=o.get("notify_enabled") is True,
                 service=o.get("notify_service") or "",
-                resolved=o.get("notify_resolved") is True)
+                resolved=o.get("notify_resolved") is True,
+                language=o.get("notify_language","auto"))
 
 
 class RecoveryMonitor:
@@ -28,6 +31,7 @@ class RecoveryMonitor:
         self.store = Store(hass, 1, "climatecentral.recovery." + entry.entry_id)
         self.data = {"phase": "idle", "attempts": [], "incidents": [], "reason": None}
         self.safe = True
+        self.lock = asyncio.Lock()
         self.last = self.idle_since = self.lost_since = None
         self.last_mode = None
         self.previous_active = None
@@ -42,7 +46,22 @@ class RecoveryMonitor:
                     raise ValueError("Invalid recovery storage")
                 if any(not isinstance(a, dict) or type(a.get("ts")) not in (int,float) or not math.isfinite(a["ts"]) or not isinstance(a.get("day"),str) for a in saved["attempts"]) or any(not isinstance(i,str) for i in saved["incidents"]):
                     raise ValueError("Invalid recovery attempt/incident storage")
+                for key in ("notification_history",):
+                    if key in saved and (not isinstance(saved[key],list) or any(not isinstance(e,dict) or not isinstance(e.get("delivery"),dict) for e in saved[key])):
+                        raise ValueError("Invalid notification history")
+                for key in ("last_delivery","last_test"):
+                    if saved.get(key) is not None and (not isinstance(saved[key],dict) or not isinstance(saved[key].get("delivery"),dict)):
+                        raise ValueError("Invalid notification delivery record")
                 self.data = saved
+                changed=False
+                for event in self.data.get("notification_history",[])+[self.data.get("last_test"),self.data.get("last_delivery")]:
+                    if event:
+                        for channel,status in event["delivery"].items():
+                            if status=="pending":
+                                event["delivery"][channel]="unknown_after_restart"
+                                changed=True
+                if changed:
+                    await self.save()
             if self.data["phase"] in ACTIVE:
                 await self.finish("failed", "interrupted_restart_manual_check")
         except Exception:
@@ -74,43 +93,113 @@ class RecoveryMonitor:
             await self.finish("failed", "switch_command_failed_manual_check")
             return False
 
-    async def notify(self, incident, resolved=False):
-        cfg = settings(self.entry)
-        message = f"ClimateCentral: {self.entry.data['entity']} — {incident.replace('_', ' ')}"
-        message += f" | {datetime.now(timezone.utc).isoformat(timespec='seconds')} | last known mode: {self.last_mode or 'unknown'} | recovery: {self.data['phase']}"
-        if incident == "device_fault_4":
-            message += " (FT / full water tank)"
-        if resolved:
-            message += " (resolved)"
-        try:
-            await self.hass.services.async_call("persistent_notification", "create",
-                {"title": "ClimateCentral", "message": message,
-                 "notification_id": f"climatecentral_{self.entry.entry_id}_{incident}"}, blocking=True)
-        except Exception:
-            _LOG.warning("ClimateCentral persistent notification failed", exc_info=True)
+    def _language(self, cfg):
+        value = cfg["language"]
+        if value == "auto":
+            value = getattr(getattr(self.hass,"config",None),"language","en")
+        return "sv" if str(value).lower().startswith("sv") else "en"
+
+    def destination(self, cfg):
         service = cfg["service"]
-        if service.startswith("notify.") and self.hass.services.has_service("notify", service[7:]):
-            try:
-                await self.hass.services.async_call("notify", service[7:], {"message": message, "title": "ClimateCentral"}, blocking=True)
-            except Exception:
-                _LOG.warning("ClimateCentral notification failed", exc_info=True)
+        if not service:
+            return "persistent_only"
+        return "available" if service.startswith("notify.") and self.hass.services.has_service("notify",service[7:]) else "unavailable"
+
+    def message(self, incident, kind, cfg):
+        sv = self._language(cfg) == "sv"
+        labels = {
+            "test": ("Testnotis – ingen åtgärd på maskinen","Test notification – no appliance action"),
+            "connection_lost": ("Kommunikation förlorad","Connection lost"),
+            "device_fault_4": ("FT – full vattentank (kod 4)","FT / full water tank (code 4)"),
+            "recovery_switch_unavailable": ("Huvudströmbrytaren ej tillgänglig","Mains switch unavailable"),
+        }
+        if incident in labels:
+            label = labels[incident][not sv]
+        elif incident.startswith("device_fault_"):
+            label = ("Felkod " if sv else "Fault code ")+incident.removeprefix("device_fault_")
+        elif incident.startswith("recovery_blocked_"):
+            label = ("Återställning blockerad: " if sv else "Recovery blocked: ")+incident.removeprefix("recovery_blocked_").replace("_"," ")
+        elif incident.startswith("recovery_failed_"):
+            label = ("Återställning misslyckad: " if sv else "Recovery failed: ")+incident.removeprefix("recovery_failed_").replace("_"," ")
+        else:
+            label = incident.replace("_"," ")
+        if kind == "resolved":
+            label = ("Åtgärdat: " if sv else "Resolved: ")+label
+        entity = self.entry.data["entity"]
+        state = self.hass.states.get(entity)
+        name = getattr(state,"attributes",{}).get("friendly_name") or entity
+        stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        return f"{name} — {label} | {stamp} | "+("Senast känt läge" if sv else "Last known mode")+f": {self.last_mode or '—'}"
+
+    async def _deliver(self, incident, kind, cfg):
+        message = self.message(incident,kind,cfg)
+        result = {"persistent":"failed","notify":"not_configured"}
+        try:
+            await asyncio.wait_for(self.hass.services.async_call("persistent_notification", "create",
+                {"title":"ClimateCentral","message":message,
+                 "notification_id":f"climatecentral_{self.entry.entry_id}_{incident}"},blocking=True),10)
+            result["persistent"]="accepted"
+        except Exception:
+            _LOG.warning("ClimateCentral persistent notification failed",exc_info=True)
+        if cfg["service"]:
+            result["notify"]="unavailable"
+            if self.destination(cfg)=="available":
+                try:
+                    await asyncio.wait_for(self.hass.services.async_call("notify",cfg["service"][7:],
+                        {"title":"ClimateCentral","message":message},blocking=True),10)
+                    result["notify"]="accepted"
+                except Exception:
+                    result["notify"]="failed"
+                    _LOG.warning("ClimateCentral notification failed",exc_info=True)
+        return result
+
+    def _event(self, incident, kind, cfg, send):
+        return {"incident":incident,"kind":kind,"ts":datetime.now(timezone.utc).timestamp(),
+                "delivery":{"persistent":"pending" if send else "not_requested",
+                            "notify":("pending" if cfg["service"] else "not_configured") if send else "not_requested"}}
 
     async def incidents(self, cfg, active):
         if not cfg["notify"]:
             return
-        old = set(self.data["incidents"])
-        if old == active:
+        old=set(self.data["incidents"])
+        if old==active:
             return
-        self.data["incidents"] = sorted(active)
-        # Reserve notification before delivery; no notification storm on restart.
-        if await self.save():
-            for incident in sorted(active - old):
-                await self.notify(incident)
-            if cfg["resolved"]:
-                for incident in sorted(old - active):
-                    await self.notify(incident, True)
+        events=[self._event(i,"opened",cfg,True) for i in sorted(active-old)]
+        events += [self._event(i,"resolved",cfg,cfg["resolved"]) for i in sorted(old-active)]
+        self.data["incidents"]=sorted(active)
+        self.data["notification_history"]=(self.data.get("notification_history",[])+events)[-100:]
+        # Commit deduplication and pending records before any external action.
+        if not await self.save():
+            return
+        for event in events:
+            if event["delivery"]["persistent"]=="pending":
+                event["delivery"]=await self._deliver(event["incident"],event["kind"],cfg)
+                self.data["last_delivery"]=dict(event)
+                await self.save()
+
+    async def test_notification(self):
+        async with self.lock:
+            cfg=settings(self.entry)
+            if not cfg["notify"] or not self.safe:
+                raise ValueError("Enable problem notifications and verify storage first")
+            now=datetime.now(timezone.utc).timestamp()
+            previous=self.data.get("last_test") or {}
+            if now-previous.get("ts",0)<30:
+                raise ValueError("Wait 30 seconds between notification tests")
+            event=self._event("test","test",cfg,True)
+            self.data["last_test"]=event
+            if not await self.save():
+                raise ValueError("Notification storage unavailable")
+            event["delivery"]=await self._deliver("test","test",cfg)
+            self.data["last_delivery"]=dict(event)
+            await self.save()
+            return dict(event)
 
     async def sample(self, now, zone, running, scheduler_blocked):
+        async with self.lock:
+            return await self._sample(now,zone,running,scheduler_blocked)
+
+    async def _sample(self, now, zone, running, scheduler_blocked):
         cfg = settings(self.entry)
         blocked = scheduler_blocked if callable(scheduler_blocked) else lambda: scheduler_blocked
         t = now.timestamp()
@@ -248,6 +337,8 @@ class RecoveryMonitor:
         active = set()
         if confirmed_fault and connected:
             active.add("device_fault_" + str(code))
+        elif not connected or fault is None or fault.state != "off":
+            active.update(i for i in self.data["incidents"] if i.startswith("device_fault_"))
         if lost or (not connected and "connection_lost" in self.data["incidents"]):
             active.add("connection_lost")
         if lost:
@@ -260,11 +351,19 @@ class RecoveryMonitor:
         await self.incidents(cfg, active)
         return self.report(cfg, watts, reason)
 
+    def notification_report(self, cfg=None):
+        cfg=cfg or settings(self.entry)
+        return {"notification_enabled":cfg["notify"],"notification_service":cfg["service"],
+                "notification_destination":self.destination(cfg),
+                "notification_history":deepcopy(self.data.get("notification_history",[])),
+                "last_delivery":deepcopy(self.data.get("last_delivery")), "last_test":deepcopy(self.data.get("last_test")),
+                "incidents":list(self.data["incidents"]), "storage_ok":self.safe}
+
     def report(self, cfg, watts, reason):
         return {"enabled": cfg["enabled"], "verified": cfg["verified"], "phase": self.data["phase"],
                 "reason": reason or self.data.get("reason"), "switch": cfg["switch"], "power": cfg["power"],
                 "watts": watts, "last_mode": self.last_mode, "off_seconds": cfg["off_seconds"],
                 "idle_seconds": max(0,self.last-self.idle_since) if self.last is not None and self.idle_since is not None else None,
                 "last_compressor_start": self.data.get("last_compressor_start"), "last_compressor_stop": self.data.get("last_compressor_stop"),
-                "attempts": self.data["attempts"], "notification_enabled": cfg["notify"], "last_outcome": self.data.get("last_outcome"),
-                "incidents": self.data["incidents"], "storage_ok": self.safe}
+                "attempts": self.data["attempts"], "last_outcome": self.data.get("last_outcome"),
+                **self.notification_report(cfg)}

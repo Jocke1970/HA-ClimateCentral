@@ -172,3 +172,31 @@ real HA validation and a separate, verified cutover. No beta release authorized.
 * This is a dev candidate, not an approved beta. Real HA test of notification
   services, relay availability, meter reporting, standby threshold and restart
   behavior is required. Existing scheduler, migration and telemetry remain intact.
+
+## 2027.01.0b1 – development candidate
+
+* Live economics shows dimensionless gross/net COP or sensible/total EER
+  independently of electricity-price availability, and thermal costs in
+  SEK/kWh separately. Invalid, stale, idle or wrong-mode samples remain missing;
+  zero/negative net ratios are not pricing divisors. No new historical writer.
+* Integration options now have three independent menus: electricity prices,
+  problem notifications and Wi-Fi recovery. Existing saved settings are
+  preserved when another menu is edited. Notification language: auto (HA
+  language), Swedish or English.
+* The card's problem-monitoring expander shows active incidents, latest eight
+  transitions, delivery status and test result. Up to 100 transitions persist
+  in the existing recovery Store. Existing active incident IDs are retained;
+  older transitions that were never logged cannot be reconstructed.
+* `climatecentral.test_notification` (admin only, exact configured climate
+  entity_id) sends through the same notification channels, records a separate
+  test result and is limited to one test per 30 seconds; it does not refresh
+  recovery inputs, send climate/switch commands or modify incident state.
+  Enable notifications first. An accepted delivery means HA accepted the
+  service call, not that a phone received it. Pending sends on process restart
+  become unknown, never automatically replayed. A missing push destination is
+  reported, with persistent HA notification still attempted.
+* New simulated year-boundary regression covers December/January Native
+  telemetry, weekly aggregate, price boundaries and immutable source files.
+  Actual HA December archive/January totals still require verification.
+* Automatic power recovery remains opt-in with b15 safety guards unchanged;
+  physical verification and scheduler coexistence remain separate work.

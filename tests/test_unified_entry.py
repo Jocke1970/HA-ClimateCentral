@@ -115,6 +115,9 @@ class EntryLifecycle(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(saved['climatecentral.price_months.testentry']['active_month'],current_month)
                     self.assertIn('legacy_scheduler_active',data['scheduler'][1]['handover']['blockers'])
                     self.assertIn(('climatecentral','reset_native_filter'),services)
+                    self.assertIn(('climatecentral','test_notification'),services)
+                    with self.assertRaises(RuntimeError):
+                        await services[('climatecentral','test_notification')](NS(data={'entity_id':'climate.other'}))
                     self.assertIn(('climatecentral','configure_native'),services)
                     self.assertIn(('climatecentral','activate_scheduler'),services)
                     self.assertEqual(forwarded,['sensor','binary_sensor'])
@@ -156,6 +159,7 @@ class EntryLifecycle(unittest.IsolatedAsyncioTestCase):
                     self.assertNotIn(('climatecentral','configure_native'),services)
                     self.assertNotIn(('climatecentral','activate_scheduler'),services)
                     self.assertNotIn(('climatecentral','reset_native_filter'),services)
+                    self.assertNotIn(('climatecentral','test_notification'),services)
                     self.assertNotIn('changed',callbacks)
                     self.assertTrue(await climatecentral.async_setup_entry(hass,entry))
                     self.assertEqual(len(static),1)
